@@ -1,0 +1,29 @@
+<pre>
+  BIP: ?
+  Layer: Applications
+  Title: PSBT Fields for BIP 445 FROST Signing
+  Authors: jeanpablojp <me@jeanpablo.jp>
+  Status: Draft
+  Type: Specification
+  Assigned: ?
+  License: BSD-2-Clause
+  Requires: 174, 371, 445
+</pre>
+
+==Abstract==
+
+==Motivation==
+
+==Specification==
+
+==Rationale==
+
+==Test Vectors==
+
+==Backwards Compatibility==
+
+==Reference Implementation==
+
+==Copyright==
+
+This BIP is licensed under the BSD 2-clause license.
