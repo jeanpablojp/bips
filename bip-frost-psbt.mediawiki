@@ -127,7 +127,8 @@ The sighash type is the one in <tt>PSBT_IN_SIGHASH_TYPE</tt>, or <tt>SIGHASH_DEF
 Every input is a separate signing session with its own secret nonce.
 
 If there is no <tt>PSBT_IN_FROST_PUB_NONCE</tt> field for the signer's identifier, and <tt>PSBT_IN_FROST_SIGNERS</tt> is absent or lists that identifier, the signer runs <tt>NonceGen</tt> and adds the public nonce in a <tt>PSBT_IN_FROST_PUB_NONCE</tt> field.
-The signer should give <tt>NonceGen</tt> its secret share, its identifier, its public share, the x-only Taproot output key and the message.
+BIP 445 recommends giving <tt>NonceGen</tt> the optional arguments that are known when the nonce is generated.
+For an input they are the signer's secret share, its identifier, its public share, the x-only Taproot output key and the message.
 The secret nonce stays with the signer and must not be added to the PSBT.
 
 A signer produces a partial signature only if:
