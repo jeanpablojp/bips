@@ -10,7 +10,11 @@ from bytes, as it would after receiving it.
 
 The code that is not FROST is checked against the test vectors of BIP 32 and
 of BIP 341 (../bip-0341/wallet-test-vectors.json).
+
+The last tests read vectors.json, the test vectors of the BIP, and take every
+case through the roles. gen_vectors.py writes that file.
 """
+import base64
 import hashlib
 import json
 import os
@@ -23,11 +27,13 @@ import reference as ref  # noqa: E402
 from reference import PSBT, Signer  # noqa: E402
 from frost_ref import MAX_PARTICIPANTS, InvalidContributionError  # noqa: E402
 from frost_ref.signing import nonce_gen_internal  # noqa: E402
+from secp256k1lab.bip340 import schnorr_verify  # noqa: E402
 
 BIP445 = Path(os.environ.get("BIP445_PYTHON") or Path(__file__).resolve().parent.parent / "bip-0445" / "python")
 with open(BIP445 / "vectors" / "sign_verify_vectors.json") as f:
     GROUPS = {g["tg_id"]: g for g in json.load(f)["test_groups"]}
 BIP341 = Path(__file__).resolve().parent.parent / "bip-0341" / "wallet-test-vectors.json"
+VECTORS = Path(__file__).resolve().parent / "vectors.json"
 
 CHAIN_CODE = hashlib.sha256(b"bip-frost-psbt test chain code").digest()
 
@@ -54,11 +60,21 @@ def rand(label: str) -> bytes:
     return hashlib.sha256(label.encode()).digest()
 
 
-def build(version, group, form="internal", path=(), n_inputs=1, hash_type=None, xpub=True, merkle_root=b"", modifiable=None):
-    """The updater's first PSBT: `n_inputs` inputs locked to the group, each of another amount, and one output."""
-    key = ref.derive(group.thresh_pk, CHAIN_CODE, list(path))[0]
-    out_key = key[1:] if form == "output" else ref.tap_tweak(key[1:], merkle_root)[0]
-    spk = b"\x51\x20" + out_key
+def b64(psbt: PSBT) -> str:
+    return base64.b64encode(psbt.serialize()).decode()
+
+
+def from_b64(text: str) -> PSBT:
+    return PSBT.parse(base64.b64decode(text))
+
+
+def build(version, group, form="internal", path=(), n_inputs=1, hash_type=None, xpub=True, merkle_root=b"", modifiable=None, paths=None):
+    """The updater's first PSBT: `n_inputs` inputs locked to the group, each of another amount, and one output.
+
+    Every input is of the key at `path`, unless `paths` has a derivation path for each input.
+    """
+    paths = [tuple(path)] * n_inputs if paths is None else [tuple(p) for p in paths]
+    n_inputs = len(paths)
     dest = b"\x00\x14" + bytes(range(20))
     prevs = [(rand(f"prev {i}"), i) for i in range(n_inputs)]
     if version == 0:
@@ -75,7 +91,10 @@ def build(version, group, form="internal", path=(), n_inputs=1, hash_type=None, 
                 bytes([ref.PSBT_IN_SEQUENCE]): (0xFFFFFFFD).to_bytes(4, "little")} for t, v in prevs]
         outs = [{bytes([ref.PSBT_OUT_AMOUNT]): (90_000 * n_inputs).to_bytes(8, "little"), bytes([ref.PSBT_OUT_SCRIPT]): dest}]
         psbt = PSBT(g, ins, outs)
-    for index in range(n_inputs):
+    for index, path in enumerate(paths):
+        key = ref.derive(group.thresh_pk, CHAIN_CODE, list(path))[0]
+        out_key = key[1:] if form == "output" else ref.tap_tweak(key[1:], merkle_root)[0]
+        spk = b"\x51\x20" + out_key
         inp = psbt.inputs[index]
         inp[bytes([ref.PSBT_IN_WITNESS_UTXO])] = (100_000 + index).to_bytes(8, "little") + ref.compact_size(len(spk)) + spk
         if hash_type is not None:
@@ -86,7 +105,7 @@ def build(version, group, form="internal", path=(), n_inputs=1, hash_type=None, 
                 inp[bytes([ref.PSBT_IN_TAP_MERKLE_ROOT])] = merkle_root
         if path:
             ref.updater_add_derivation(psbt, index, group.thresh_pk, CHAIN_CODE, list(path))
-    if path and xpub:
+    if any(paths) and xpub:
         ref.updater_add_xpub(psbt, group.thresh_pk, CHAIN_CODE)
     return copy_of(psbt)
 
@@ -225,6 +244,16 @@ def test_two_inputs():
         ref.updater_select_signers(psbt, index, g.thresh_pk, [0, 1], g.t)
     psbt = both_orders(round_two(psbt, signers))
     assert all(ref.finalizer_add_signature(psbt, index, g.thresh_pk) for index in (0, 1))
+    # Two inputs of two keys derived from the threshold public key: each session has its own tweaks and its own key.
+    signers = [g.signer(i) for i in range(3)]
+    psbt = both_orders(round_one(build(0, g, paths=((0, 1), (0, 2))), signers, tag="two keys"))
+    keys = [tweaked_pk(psbt, g, index) for index in (0, 1)]
+    assert keys[0] != keys[1] and all(ref.pub_nonce_key(0, keys[index]) in psbt.inputs[index] for index in (0, 1))
+    assert not any(ref.pub_nonce_key(0, keys[1 - index]) in psbt.inputs[index] for index in (0, 1))
+    for index in (0, 1):
+        ref.updater_select_signers(psbt, index, g.thresh_pk, [0, 2], g.t)
+    psbt = both_orders(round_two(psbt, signers))
+    assert all(ref.finalizer_add_signature(psbt, index, g.thresh_pk) for index in (0, 1))
     # SIGHASH_SINGLE on the second input of a transaction with one output has no message.
     raises(lambda: signers[0].add_nonce(build(0, g, n_inputs=2, hash_type=3), 1), "SIGHASH_SINGLE with no matching output")
 
@@ -250,6 +279,14 @@ def test_sighash_types():
                 assert bool(flags & 2) == (hash_type & 3 == ref.SIGHASH_NONE), "outputs modifiable"
                 assert bool(flags & 4) == (hash_type & 3 == ref.SIGHASH_SINGLE), "has SIGHASH_SINGLE"
     assert len(seen) == len(ref.TAPROOT_HASH_TYPES)
+    # The field present with SIGHASH_DEFAULT: the message of an input with no field, and no byte after the signature.
+    signers = [g.signer(i, derives=False) for i in range(2)]
+    psbt = build(0, g, hash_type=0)
+    assert bytes([ref.PSBT_IN_SIGHASH_TYPE]) in psbt.inputs[0] and ref.message(psbt, 0) == ref.message(build(0, g), 0)
+    psbt = both_orders(round_one(psbt, signers))
+    ref.updater_select_signers(psbt, 0, g.thresh_pk, [0, 1], g.t)
+    psbt = both_orders(round_two(psbt, signers))
+    assert ref.finalizer_add_signature(psbt, 0, g.thresh_pk) and len(psbt.inputs[0][bytes([ref.PSBT_IN_TAP_KEY_SIG])]) == 64
     raises(lambda: g.signer(0, derives=False).add_nonce(build(0, g, hash_type=4), 0), "invalid sighash type")
 
 
@@ -654,7 +691,7 @@ def test_input_of_another_wallet():
             psbt = build(version, g, n_inputs=2, hash_type=hash_type)
             all_ours = ref.message(psbt, 0)
             psbt.inputs[1] = {k: v for k, v in psbt.inputs[1].items() if k[0] != ref.PSBT_IN_TAP_INTERNAL_KEY}
-            psbt.inputs[1][utxo] = (55_555).to_bytes(8, "little") + b"\x16\x00\x14" + bytes(range(20, 40))
+            psbt.inputs[1][utxo] = (95_000).to_bytes(8, "little") + b"\x16\x00\x14" + bytes(range(20, 40))
             # Without ANYONECANPAY the message commits to every output spent, so it is another message now.
             assert (ref.message(psbt, 0) != all_ours) == (hash_type is None)
             psbt = both_orders(round_one(copy_of(psbt), signers))
@@ -856,6 +893,168 @@ def test_bip341_vectors():
         assert sighash.hex() == s["intermediary"]["sigHash"]
     assert sorted(s["given"]["hashType"] for s in v["inputSpending"]) == sorted(ref.TAPROOT_HASH_TYPES)
     raises(lambda: ref.tap_tree_root(bytes.fromhex("01c00151")), "not a complete tree")
+
+
+def test_vectors_are_current():
+    """vectors.json is what gen_vectors.py writes."""
+    import gen_vectors
+    assert VECTORS.read_text() == gen_vectors.dumps(gen_vectors.generate())
+
+
+def test_vectors_fields():
+    """The PSBTs of the vectors that parse, and the ones that are invalid, each for its reason."""
+    with open(VECTORS) as f:
+        fields = json.load(f)["fields"]
+    assert (len(fields["valid"]), len(fields["invalid"])) == (7, 26)
+    for case in fields["valid"]:
+        assert b64(from_b64(case["psbt"])) == case["psbt"], case["comment"]
+    for case in fields["invalid"]:
+        raises(lambda: from_b64(case["psbt"]), case["reason"])
+
+
+def test_vectors_sessions():
+    """Every step of the signing sessions of the vectors, repeated from the data in the file."""
+    with open(VECTORS) as f:
+        sessions = json.load(f)["sessions"]
+    assert len(sessions) == 11
+    for s in sessions:
+        g, updated = Group(s["group"]), from_b64(s["psbts"]["updated"])
+        n_inputs, ids = len(updated.inputs), s["identifiers"]
+        keys = [None if i is None else bytes.fromhex(i["tweaked_thresh_pk"]) for i in s["inputs"]]
+        ours = [index for index in range(n_inputs) if keys[index] is not None]
+        for index, expected in enumerate(s["inputs"]):
+            found = ref.session_tweaks(updated.inputs[index], g.thresh_pk, CHAIN_CODE)
+            if expected is None:
+                assert found is None, "an input that the group does not sign"
+                continue
+            tweaks, modes = found
+            assert [{"tweak": tweak.hex(), "is_xonly": mode} for tweak, mode in zip(tweaks, modes)] == expected["tweaks"]
+            assert ref.tweaked_key(g.thresh_pk, tweaks, modes) == keys[index] and ref.message(updated, index).hex() == expected["message"]
+            assert keys[index][1:] == updated.inputs[index][bytes([ref.PSBT_IN_WITNESS_UTXO])][-32:]
+        derives = any(k[0] == ref.PSBT_GLOBAL_XPUB for k in updated.g)
+        # Round one. The fixed bytes of the file in NonceGen give the nonces of the file.
+        signers, copies = {i: g.signer(i, derives=derives) for i in range(g.n)}, []
+        for step in s["round_one"]:
+            signer, mine = signers[step["identifier"]], from_b64(s["psbts"][step["from"]])
+            nonces = {n["index"]: n for n in step["nonces"]}
+            for index in range(n_inputs):
+                added = signer.add_nonce(mine, index, bytes.fromhex(nonces[index]["rand"]) if index in nonces else None)
+                assert added == (index in nonces), s["comment"]
+                if added:
+                    pubnonce = mine.inputs[index][ref.pub_nonce_key(signer.identifier, keys[index])]
+                    assert (bytes(signer.secnonces[pubnonce]).hex(), pubnonce.hex()) == (nonces[index]["secnonce"], nonces[index]["pubnonce"])
+            assert b64(mine) == step["psbt"]
+            copies.append(mine)
+        assert b64(both_orders(copies)) == s["psbts"]["nonces"]
+        # The selection, before or after round one.
+        before = "updated" if s["round_one"][0]["from"] == "selected" else "nonces"
+        selected = from_b64(s["psbts"][before])
+        for index in ours:
+            ref.updater_select_signers(selected, index, g.thresh_pk, ids, g.t)
+        assert b64(selected) == s["psbts"]["selected"]
+        # Round two, by signers that hold nothing but the secret nonces of the file.
+        signers, copies = {i: g.signer(i, derives=derives) for i in range(g.n)}, []
+        for step in s["round_one"]:
+            for n in step["nonces"]:
+                signers[step["identifier"]].secnonces[bytes.fromhex(n["pubnonce"])] = bytearray.fromhex(n["secnonce"])
+        for step in s["round_two"]:
+            signer, mine = signers[step["identifier"]], from_b64(s["psbts"][step["from"]])
+            signed = [index for index in range(n_inputs) if signer.sign(mine, index)]
+            assert signed == [p["index"] for p in step["partial_sigs"]] and (bool(signed) == (signer.identifier in ids))
+            assert all(mine.inputs[p["index"]][ref.partial_sig_key(signer.identifier, keys[p["index"]])].hex() == p["partial_sig"]
+                       for p in step["partial_sigs"])
+            assert b64(mine) == step["psbt"]
+            copies.append(mine)
+            # Given the same PSBT a second time, the signer adds nothing: its secret nonce is used.
+            again = from_b64(s["psbts"][step["from"]])
+            assert not any(signer.sign(again, index) for index in range(n_inputs)) and b64(again) == s["psbts"][step["from"]]
+        combined = both_orders(copies)
+        assert b64(combined) == s["psbts"]["partial_sigs"]
+        # The finalizer holds nothing. The signature is also checked as BIP 340 alone, from the values of the file.
+        for index in ours:
+            (thresh_pk,) = ref.selected_threshold_keys(combined.inputs[index])
+            assert ref.finalizer_add_signature(combined, index, thresh_pk)
+            sig = combined.inputs[index][bytes([ref.PSBT_IN_TAP_KEY_SIG])]
+            assert schnorr_verify(bytes.fromhex(s["inputs"][index]["message"]), keys[index][1:], sig[:64])
+        for index in range(n_inputs):
+            # The signature of every input, the one of another wallet included, for the output that the input spends.
+            sig = combined.inputs[index][bytes([ref.PSBT_IN_TAP_KEY_SIG])]
+            assert sig.hex() == s["signatures"][index]
+            assert schnorr_verify(ref.message(combined, index), ref.taproot_output_key(combined.inputs[index]), sig[:64])
+        assert b64(combined) == s["psbts"]["signed"]
+        for index in range(n_inputs):
+            ref.finalize_input(combined, index)
+        assert b64(combined) == s["psbts"]["finalized"] and ref.extract_tx(combined).hex() == s["transaction"]
+
+
+def test_vectors_roles():
+    """The cases of the vectors for one role: another selection, a signer that adds nothing or fails, a combiner, a finalizer."""
+    with open(VECTORS) as f:
+        vectors = json.load(f)
+    assert [len(vectors[k]) for k in ("other_signers", "signer", "combiner", "finalizer")] == [1, 26, 7, 8]
+    for case in vectors["other_signers"]:
+        g = Group(case["group"])
+        new = ref.updater_select_other_signers(from_b64(case["earlier"]), 0, g.thresh_pk, case["identifiers"], g.t)
+        assert b64(new) == case["new"]
+        # The session goes on from the new PSBT, with the secret nonces that the participants still hold.
+        signers = {i: g.signer(i, derives=False) for i in range(g.n)}
+        for n in case["secnonces"]:
+            signers[n["identifier"]].secnonces[bytes.fromhex(n["pubnonce"])] = bytearray.fromhex(n["secnonce"])
+        copies = []
+        for step in case["round_one"]:
+            signer, mine = signers[step["identifier"]], from_b64(case[step["from"]])
+            added = signer.add_nonce(mine, 0, bytes.fromhex(step["nonces"][0]["rand"]) if step["nonces"] else None)
+            assert added == bool(step["nonces"]) and b64(mine) == step["psbt"], case["comment"]
+            if added:
+                pubnonce = bytes.fromhex(step["nonces"][0]["pubnonce"])
+                assert bytes(signer.secnonces[pubnonce]).hex() == step["nonces"][0]["secnonce"]
+            copies.append(mine)
+        assert b64(both_orders(copies)) == case["psbts"]["nonces"]
+        copies = []
+        for step in case["round_two"]:
+            signer, mine = signers[step["identifier"]], from_b64(case["psbts"][step["from"]])
+            assert signer.sign(mine, 0) == bool(step["partial_sigs"]) == (signer.identifier in case["identifiers"]) and b64(mine) == step["psbt"]
+            assert not signer.sign(from_b64(case["psbts"][step["from"]]), 0), "a secret nonce signs once"
+            copies.append(mine)
+        combined = both_orders(copies)
+        assert b64(combined) == case["psbts"]["partial_sigs"]
+        (thresh_pk,) = ref.selected_threshold_keys(combined.inputs[0])
+        assert ref.finalizer_add_signature(combined, 0, thresh_pk)
+        assert combined.inputs[0][bytes([ref.PSBT_IN_TAP_KEY_SIG])].hex() == case["signatures"][0] and b64(combined) == case["psbts"]["signed"]
+        ref.finalize_input(combined, 0)
+        assert b64(combined) == case["psbts"]["finalized"] and ref.extract_tx(combined).hex() == case["transaction"]
+    for case in vectors["signer"]:
+        g, i = Group(case["group"]), case["identifier"]
+        signer = Signer(i, g.secshares[i], g.thresh_pk, g.t, g.n, bytes.fromhex(case["chain_code"]) if case["chain_code"] else None, g.pubshares)
+        for n in case["secnonces"]:
+            signer.secnonces[bytes.fromhex(n["pubnonce"])] = bytearray.fromhex(n["secnonce"])
+        psbt = from_b64(case["psbt"])
+        try:
+            signer.process(psbt)
+            failed = False
+        except ValueError as e:
+            assert "PSBT_GLOBAL_XPUB" in str(e), case["comment"]
+            failed = True
+        except InvalidContributionError:
+            failed = True  # NonceAgg of BIP 445 refused a public nonce
+        assert failed == (case["expected"] == "fails") and case["expected"] in ("fails", "unchanged"), case["comment"]
+        assert b64(psbt) == case["psbt"] and len(signer.secnonces) == len(case["secnonces"]), case["comment"]
+    for case in vectors["combiner"]:
+        psbts = [from_b64(text) for text in case["psbts"]]
+        if case.get("fails"):
+            for order in (psbts, psbts[::-1]):
+                raises(lambda: ref.combine(order), "same key and different values")
+        else:
+            assert b64(ref.combine(psbts)) == b64(ref.combine(psbts[::-1])) == case["result"]
+    for case in vectors["finalizer"]:
+        psbt = from_b64(case["psbt"])
+        # With the keys that the PSBT names, and with the key of the group, which a finalizer may hold.
+        for thresh_pk in ref.selected_threshold_keys(psbt.inputs[0]) + [Group(case["group"]).thresh_pk]:
+            try:
+                assert not ref.finalizer_add_signature(psbt, 0, thresh_pk), case["comment"]
+            except (ValueError, InvalidContributionError):
+                pass
+        assert bytes([ref.PSBT_IN_TAP_KEY_SIG]) not in psbt.inputs[0] and b64(psbt) == case["psbt"]
 
 
 if __name__ == "__main__":
