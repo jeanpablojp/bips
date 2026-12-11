@@ -7,6 +7,7 @@
   Type: Specification
   Assigned: ?
   License: BSD-2-Clause
+  Discussion: 2026-12-04: https://groups.google.com/g/bitcoindev/c/4SIcEyQyOAM
   Requires: 360, 380, 386
 </pre>
 
@@ -31,15 +32,13 @@ A new script expression is defined: <tt>mr()</tt>.
 
 The <tt>mr(TREE)</tt> expression can only be used as a top level expression.
 It takes a single tree expression, as defined in [[bip-0386.mediawiki|BIP 386]], and produces a P2MR output script.
-The tree expression must be a pair of tree expressions, <tt>{TREE,TREE}</tt>.
-A tree expression that is a single script expression is not valid in <tt>mr()</tt>.
 
 The script expressions allowed in the tree are the ones allowed in a <tt>tr()</tt> tree, and each one becomes a leaf with leaf version 0xc0.
 The Merkle root of the tree is computed as in [[bip-0341.mediawiki|BIP 341]].
 As specified in BIP 360, it is the witness program itself, with no internal key and no tweak.
 
 <pre>
-merkle_root:  HashTapBranch(TREE)
+merkle_root:  HashTapLeaf(TREE) for a single leaf, HashTapBranch(TREE) otherwise
 scriptPubKey: OP_2 <merkle_root>
 </pre>
 
@@ -56,14 +55,15 @@ BIP 360 points out that extended public keys and wallet descriptors reveal quant
 
 There's no key argument because a P2MR output has no internal key.
 The tree notation is the one from BIP 386, so a parser can share it between <tt>tr()</tt> and <tt>mr()</tt>.
-BIP 360 notes that users can move script trees from P2TR outputs to P2MR outputs, and with the same notation, moving a tree of two or more leaves only changes the outer expression.
+BIP 360 notes that users can move script trees from P2TR outputs to P2MR outputs, and with the same notation, moving a tree with no <tt>musig()</tt> in it only changes the outer expression.
 The name follows <tt>tr()</tt> for P2TR, and a [https://github.com/jbride/rust-miniscript/tree/p2mr rust-miniscript branch] that implements P2MR already parses <tt>mr()</tt> with the same name and notation.
 
 The witness version is the one BIP 360 assigns to P2MR.
 [[bip-0460.mediawiki|BIP 460]] also targets witness version 2 and notes that the version is subject to coordination, so if BIP 360 moves to another version, this document follows it.
 
-A tree with a single leaf is refused because BIP 360 makes a depth-zero script tree anyone-can-spend.
-Under <tt>tr()</tt> the same tree is an ordinary script path, so accepting <tt>mr(pk(KEY))</tt> would turn a familiar expression into an output anyone can take.
+A tree can be a single leaf, as in <tt>tr()</tt>.
+BIP 360 runs the leaf script of a depth-zero tree as it does at any other depth, and the migration it describes for wallets that only use the P2TR key path is a single <tt>OP_CHECKSIG</tt> leaf, which is <tt>mr(pk(KEY))</tt>.
+BIP 360 also says that wallet policy may discourage creating such trees and relay policy may discourage spending them, and this document leaves those choices to wallets and nodes.
 
 The expression is top level only, as <tt>tr()</tt> is, because a P2MR output script is a complete scriptPubKey.
 
@@ -80,7 +80,7 @@ BIP 360 leaves the signature algorithms to a separate proposal, and a key expres
 
 Valid descriptors followed by the scripts they produce. Descriptors involving derived child keys will have the 0th, 1st, and 2nd scripts listed. These vectors were generated with the reference implementation and recomputed independently from the BIP 341 hash functions.
 The first five vectors write the same tree with x-only keys, with private keys, with the two leaves swapped and with compressed keys of either parity, and all five produce the same script.
-The sixth vector is the tree of the <tt>p2mr_three_leaf_complex</tt> construction vector of BIP 360 and reproduces its scriptPubKey.
+The sixth and seventh vectors are the trees of the <tt>p2mr_three_leaf_complex</tt> and <tt>p2mr_single_leaf_script_tree</tt> construction vectors of BIP 360 and reproduce their scriptPubKeys.
 
 * <tt>mr({pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 ** <tt>52206210d7e3ad5561bc6033948ad96ee8d9e803837c99ea3c3275e9b77094d1deb2</tt>
@@ -94,6 +94,8 @@ The sixth vector is the tree of the <tt>p2mr_three_leaf_complex</tt> constructio
 ** <tt>52206210d7e3ad5561bc6033948ad96ee8d9e803837c99ea3c3275e9b77094d1deb2</tt>
 * <tt>mr({pk(72ea6adcf1d371dea8fba1035a09f3d24ed5a059799bae114084130ee5898e69),{pk(2352d137f2f3ab38d1eaa976758873377fa5ebb817372c71e2c542313d4abda8),pk(7337c0dd4253cb86f2c43a2351aadd82cccb12a172cd120452b9bb8324f2186a)}})</tt>
 ** <tt>5220ccbd66c6f7e8fdab47b3a486f59d28262be857f30d4773f2d5ea47f7761ce0e2</tt>
+* <tt>mr(pk(b617298552a72ade070667e86ca63b8f5789a9fe8731ef91202a91c9f3459007))</tt>
+** <tt>5220c525714a7f49c28aedbbba78c005931a81c234b2f6c99a73e4d06082adc8bf2b</tt>
 * <tt>mr({pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd),{and_v(v:pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0),older(144)),multi_a(2,a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)}})</tt>
 ** <tt>5220e46b8d1c73a8c45b9a1ced6713ba90ab7263621a6899d04ac4022d9c72936614</tt>
 * <tt>mr({pk(xprvA1RpRA33e1JQ7ifknakTFpgNXPmW2YvmhqLQYMmrj4xJXXWYpDPS3xz7iAxn8L39njGVyuoseXzU6rcxFLJ8HFsTjSyQbLYnMpCqE2VbFWc/0/*),pk(xprvA1RpRA33e1JQ7ifknakTFpgNXPmW2YvmhqLQYMmrj4xJXXWYpDPS3xz7iAxn8L39njGVyuoseXzU6rcxFLJ8HFsTjSyQbLYnMpCqE2VbFWc/1/*)})</tt>
@@ -109,11 +111,19 @@ The sixth vector is the tree of the <tt>p2mr_three_leaf_complex</tt> constructio
 *** <tt>5220c08ee5e83c5dac3df64e5b66676240574b94d668a44f48fd6988ac74d61f5f6a</tt>
 *** <tt>52202e65b008a62d8595473513381cca6afbc31e50fee7b43a402c6a690cff7a60c6</tt>
 *** <tt>5220f0501323af85903141328ea0cf9b0b7c08911f08539a06da4be60323032e2859</tt>
+* <tt>mr({pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/<0;1>/*),pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/<3;4>/*)})</tt>, a multipath descriptor with a tuple in each leaf, expanding in lockstep into two descriptors:
+** <tt>mr({pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/0/*),pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/3/*)})</tt>
+*** <tt>5220388bf7f983184e7d99aed76a4eb433f3c98d1e82564a99c28bec5a29d8ca596a</tt>
+*** <tt>5220d39fd0d49e18329e4b613040252d1794044346f23872f9c8e9d91e52cbf166c4</tt>
+*** <tt>5220a5a7d6f22c1fa037668de2537f70f6bd9e6d7137619328aa5585c01acf98dabf</tt>
+** <tt>mr({pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/1/*),pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/4/*)})</tt>
+*** <tt>522084d922dfd8da4e34aea5979fffce9669fa186fa9c7139582da8ad96595ca75ca</tt>
+*** <tt>52200d6aca0e63e421456fc1537fdd795897ada37163304f38b7294dc911b3671088</tt>
+*** <tt>522033dc7625c19daa8de69aacd44ab44684ccbd410d7c23be001daa11b6c6b91f64</tt>
 
 Invalid Descriptors
 
 * No tree: <tt>mr()</tt>
-* A single leaf, which BIP 360 makes anyone-can-spend: <tt>mr(pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))</tt>
 * A brace with one tree in it: <tt>mr({pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)})</tt>
 * An internal key, which <tt>mr()</tt> does not take: <tt>mr(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,{pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 * A key expression instead of a tree: <tt>mr(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)</tt>
@@ -124,6 +134,7 @@ Invalid Descriptors
 * Uncompressed public key in a leaf: <tt>mr({pk(04a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd5b8dec5235a0fa8722476c7709c02559e3aa73aa03918ba2d492eea75abea235),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 * X-only key with no point on the curve in a leaf: <tt>mr({pk(0000000000000000000000000000000000000000000000000000000000000005),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 * <tt>musig()</tt> in a leaf: <tt>mr({pk(musig(02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9,03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,023590a94e768f8e1815c2f24b4d80a8e3149316c3518ce7b7ad338368d038ca66)),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
+* Multipath specifiers of mismatched lengths: <tt>mr({pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/<0;1>/*),pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/<3;4;5>/*)})</tt>
 
 ==Backwards Compatibility==
 
