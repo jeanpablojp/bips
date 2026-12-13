@@ -168,6 +168,20 @@ Finalizers should remove the fields defined in this document after <tt>PSBT_IN_F
 
 ==Rationale==
 
+BIP 445 has the coordinator select the set of signers, possibly after collecting public nonces from more participants than will sign, and <tt>PSBT_IN_FROST_SIGNERS</tt> carries that selection.
+If the set were read from the public nonces in the PSBT, as [https://github.com/btclib-org/btclib-wallet/blob/ca35b2a1c4744f1ff20a508b4689ca4fafb89f6f/src/btclib_wallet/psbt/frost.py btclib-wallet] reads it, every participant that added a public nonce would be a signer.
+
+[[bip-0373.mediawiki|BIP 373]] has a field for the participant public keys.
+Its counterpart here would hold the threshold, the number of participants and the public shares, which a signer must take from its own storage and a finalizer does not need.
+BIP 445 has a signer take the public shares from its own key material, "never from the coordinator".
+
+[[bip-0328.mediawiki|BIP 328]] gives every MuSig2 aggregate key the same chain code.
+BIP 445 defines none for a threshold public key, [https://github.com/cofund-org/roundtable/blob/851f13d68f2315b2e0f5c2f819718b9b8b8c61ab/docs/protocol.md RoundTable] and [https://github.com/frostsnap/frostsnap/blob/7dfc14e7b30ed0505ed3ddfb6c512f8305af9946/frostsnap_core/src/tweak.rs#L416-L421 Frostsnap] each use one of their own, and this document does not choose one.
+The signer uses the chain code it holds, and fails when a <tt>PSBT_GLOBAL_XPUB</tt> field has its threshold public key with a chain code that it does not hold, since it would otherwise skip the inputs of the derived keys without saying why.
+
+[[bip-0174.mediawiki|BIP 174]] lets a combiner keep either value when two PSBTs have one key with two values, and lets it refuse for a type that it understands.
+This document requires the refusal, because signers that saw the dropped value would go on working on a session that the PSBT no longer describes.
+
 ==Test Vectors==
 
 ==Backwards Compatibility==
