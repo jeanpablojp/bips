@@ -14,6 +14,13 @@
 
 ==Motivation==
 
+[[bip-0445.md|BIP 445]] specifies the FROST signing protocol for [[bip-0340.mediawiki|BIP 340]] signatures and says nothing about PSBTs.
+The fields that [[bip-0373.mediawiki|BIP 373]] defines for MuSig2 cannot carry a FROST signing session, since in MuSig2 every participant signs and is identified by a public key, while in FROST a subset of the participants signs and each is identified by an integer.
+
+With no fields assigned, software that signs with FROST has to carry the session some other way.
+[https://github.com/btclib-org/btclib-wallet/blob/ca35b2a1c4744f1ff20a508b4689ca4fafb89f6f/src/btclib_wallet/psbt/frost.py btclib-wallet] writes it in proprietary PSBT fields, to be dropped when a BIP assigns FROST types, and [https://github.com/cofund-org/roundtable/blob/851f13d68f2315b2e0f5c2f819718b9b8b8c61ab/docs/protocol.md RoundTable] sends it in payloads of its own and uses a PSBT for the proposal and for the finished transaction.
+This document defines PSBT fields for the session, so that different implementations can sign the same PSBT.
+
 ==Specification==
 
 This document uses the names of [[bip-0445.md|BIP 445]] for the threshold public key, the participant identifiers, the public nonces, the partial signatures and the Tweak Context.
