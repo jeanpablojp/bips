@@ -16,7 +16,7 @@
 
 This document specifies a proof that a transaction with a given wtxid is included in a block, and the rules for verifying it against the block header.
 Unlike a Merkle proof of the txid, it covers the witness data of the transaction.
-The proof has two formats, one with a Merkle branch for each transaction and one with a partial Merkle tree as in BIP 37.
+The proof has two formats, one with a Merkle branch for each transaction and one with partial Merkle trees as in BIP 37, in the layout Bitcoin Knots uses.
 
 ## Motivation
 
@@ -138,11 +138,13 @@ These are the rules of BIP 37, with the bits after the last bit used required to
 
 ### Serialization
 
-A proof starts with the following fields.
+A format 1 proof starts with the byte `0x01` and a format 2 proof with `0xff` or `0xfe`, so the first byte tells the formats apart.
+
+A format 1 proof starts with the following fields.
 
 | Field | Size in bytes | Description |
 |---|---|---|
-| `format` | 1 | `0x01` for format 1, `0x02` for format 2 |
+| `format` | 1 | `0x01` |
 | `header` | 80 | The block header |
 | `coinbase_tx` | variable | The coinbase transaction in the [BIP 144](bip-0144.mediawiki) serialization |
 | `depth` | 1 | The depth of the trees, at most 32 |
@@ -164,7 +166,23 @@ Each entry is the concatenation of the following fields.
 | `wtxid` | 32 | The wtxid of the transaction |
 | `branch` | 32 × `depth` | The branch of the transaction |
 
-In format 2 the transactions are the matched leaves of a partial Merkle tree, and the proof ends with the following fields, serialized as in the `merkleblock` message of [BIP 37](bip-0037.mediawiki).
+A format 2 proof has the layout of the witness proofs of Bitcoin Knots[^knots], with the following fields.
+
+| Field | Size in bytes | Description |
+|---|---|---|
+| `version` | 4 | -1 or -2, as a little-endian signed integer, which is the bytes `ff ff ff ff` or `fe ff ff ff` |
+| `header` | 80 | The block header |
+| `txid_tree` | variable | A partial Merkle tree of the transaction tree |
+| `coinbase_tx` | variable | The coinbase transaction in the [BIP 144](bip-0144.mediawiki) serialization |
+| `prove_coinbase` | 1 | With version -1 only: `0x01` if the coinbase transaction is one of the proven transactions, and `0x00` otherwise |
+| `wtxid_tree` | variable | With version -2 only: a partial Merkle tree of the witness tree |
+
+Version -2 is for a block with a witness commitment, and version -1 for a block without one.
+The coinbase transaction is a matched leaf of `txid_tree`, at position 0.
+With version -2 the transactions are proven in `wtxid_tree`, and `txid_tree` matches only the coinbase transaction.
+With version -1 they are the other matched leaves of `txid_tree`.
+
+A partial Merkle tree is serialized as in the `merkleblock` message of [BIP 37](bip-0037.mediawiki), with the following fields.
 
 | Field | Size in bytes | Description |
 |---|---|---|
@@ -192,7 +210,7 @@ The serialization is not valid if the marker is followed by a byte other than `0
 A verifier must not reject a proof because `coinbase_tx` breaks a rule for transactions that this document does not state, such as the limits on the size of the coinbase script.
 
 A format 1 proof with more than 2 to the power of `depth` entries cannot pass step 6 of the verification, and a parser may reject it before it reads the entries.
-A format 2 proof with more hashes than `tx_count`, or with more hashes than flag bits, cannot pass step 7, and a parser may reject it before it computes the tree.
+A partial tree with more hashes than `tx_count`, or with more hashes than flag bits, cannot pass `extract`, and a parser may reject it before it computes the tree.
 A verifier may also set a limit on the size of the proofs it accepts.
 
 ### Verification
@@ -202,9 +220,11 @@ Two things are left to the verifier and are not part of this procedure.
 It has to check that the header in the proof belongs to the chain it accepts, and it has to derive `segwit_active` from the height of that header.
 If `fold` or `extract` fails in any step, verification fails.
 
-1. Parse the proof. Verification fails if the format is not 1 or 2, the depth is greater than 32, a compact size integer is not in its shortest form, the serialization of `coinbase_tx` is not valid, the data ends early, or bytes are left over.
+1. Parse the proof. Verification fails if the proof starts with neither `0x01` nor a version of -1 or -2, the depth is greater than 32, `prove_coinbase` is neither `0x00` nor `0x01`, a compact size integer is not in its shortest form, the serialization of `coinbase_tx` is not valid, the data ends early, or bytes are left over.
 2. Verification fails unless `coinbase_tx` has exactly one input and that input spends the null outpoint, which is 32 zero bytes followed by `0xffffffff`.
-3. Verification fails unless `fold(txid of coinbase_tx, coinbase_branch, 0)` equals the Merkle root in `header`.
+3. In format 1, verification fails unless `fold(txid of coinbase_tx, coinbase_branch, 0)` equals the Merkle root in `header`. In format 2:
+    * Verification fails unless the `tx_count` of `txid_tree` is at least 1 and at most 16,666. The height `h` of the trees is the smallest integer for which 2 to the power of `h` is at least `tx_count`.
+    * Compute `root, matches = extract(tx_count, hashes, flags, h)` for `txid_tree`. Verification fails unless `root` equals the Merkle root in `header` and the first of `matches` is position 0 with the txid of `coinbase_tx` as its leaf.
 4. The block has a witness commitment if `segwit_active` is true and `coinbase_tx` has a commitment output.
 5. If the block has a witness commitment, verification fails unless the witness of the coinbase input is exactly one item of 32 bytes. Otherwise, verification fails if `coinbase_tx` is serialized with witness data.
 6. In format 1, for each entry, in order:
@@ -212,15 +232,16 @@ If `fold` or `extract` fails in any step, verification fails.
     * If the block has a witness commitment, the leaf is `wtxid`, except at position 0, where the leaf is 32 zero bytes and verification fails unless `wtxid` equals the wtxid of `coinbase_tx`, which is `SHA256d` of its bytes in the proof. Verification fails unless `SHA256d(fold(leaf, branch, position) || witness reserved value)` equals the commitment hash.
     * Otherwise, verification fails if the position is 0, or if `fold(wtxid, branch, position)` does not equal the Merkle root in `header`.
 7. In format 2:
-    * Verification fails unless `tx_count` is at least 1 and at most 16,666, and `depth` is the smallest integer `d` for which 2 to the power of `d` is at least `tx_count`.
-    * Compute `root, matches = extract(tx_count, hashes, flags, depth)`. Verification fails if `matches` is empty.
-    * If the block has a witness commitment, verification fails if `matches` has position 0 with a leaf other than 32 zero bytes, and unless `SHA256d(root || witness reserved value)` equals the commitment hash.
-    * Otherwise, verification fails if `matches` has position 0, or if `root` does not equal the Merkle root in `header`.
+    * Verification fails if the version is -2 and the block has no witness commitment, or if the version is -1 and the block has one.
+    * If the block has a witness commitment, verification fails unless the matches of step 3 are position 0 alone and the `tx_count` of `wtxid_tree` equals that of `txid_tree`. Compute `root, matches = extract(tx_count, hashes, flags, h)` for `wtxid_tree`. Verification fails if `matches` is empty or has position 0 with a leaf other than 32 zero bytes, and unless `SHA256d(root || witness reserved value)` equals the commitment hash.
+    * Otherwise, verification fails if `prove_coinbase` is `0x00` and the matches of step 3 are position 0 alone.
 
 If no step fails, the proof is accepted.
 The result is the block hash, which is `SHA256d(header)`, whether the block has a witness commitment, the txid of `coinbase_tx`, and the position and wtxid of each proven transaction.
 In format 1 these are the entries.
-In format 2 they are the matches, in increasing order of position, with the wtxid of `coinbase_tx` at position 0.
+In format 2, in a block with a witness commitment, they are the matches of `wtxid_tree`, with the wtxid of `coinbase_tx` at position 0.
+In a block without one they are the matches of `txid_tree` other than position 0, together with position 0 and the wtxid of `coinbase_tx` if `prove_coinbase` is `0x01`.
+Both are in increasing order of position.
 
 For a block that follows the consensus rules, an accepted proof shows that:
 
@@ -231,24 +252,27 @@ For a block that follows the consensus rules, an accepted proof shows that:
 A client that wants to check a transaction it already has computes the wtxid from the bytes it holds, witness included, and compares it with the wtxid in the result.
 
 A proof does not show that the header is in the chain with the most work, or how many blocks were mined on top of it.
-It also does not show how many transactions the block has: the depth only bounds that number, and a format 2 proof can pass with a `tx_count` other than the number of transactions in the block.
+It also does not show how many transactions the block has: the depth of format 1 and the height of the trees of format 2 only bound that number, and a format 2 proof can pass with a `tx_count` other than the number of transactions in the block.
 A verifier that knows the number of transactions in the block, such as a full node, may reject a format 2 proof whose `tx_count` differs from it.
 
 ### Building a proof
 
 A prover builds the proof from the full block.
 It proves the transactions in the witness tree if the block has a witness commitment, as defined in step 4, and in the transaction tree otherwise.
-In the second case the coinbase transaction is not proven again, since `coinbase_branch` already proves it.
 
 In format 1 each entry gets the branch of its transaction.
+In a block without a witness commitment the coinbase transaction is not an entry, since `coinbase_branch` already proves it.
 
-In format 2 the prover sets `tx_count` to the number of transactions in the block and builds the partial tree as in [BIP 37](bip-0037.mediawiki).
+In format 2 the prover sets the version to -2 if the block has a witness commitment and to -1 otherwise.
+It builds `txid_tree` from the txids with position 0 matched, and with version -1 also the positions of the transactions it proves, and it sets `prove_coinbase` to `0x01` if the coinbase transaction is one of them.
+With version -2 it builds `wtxid_tree` from the leaves of the witness tree, with the positions of the transactions it proves matched.
+In both trees `tx_count` is the number of transactions in the block, and the tree is built as in [BIP 37](bip-0037.mediawiki).
 Starting at the root, it visits the nodes depth first, the left child before the right child, and appends one flag bit for each node it visits: 1 if the node is a leaf to be proven or has one below it, and 0 otherwise.
 If the bit is 0 or the node is a leaf, it appends the hash of the node to `hashes` and does not visit the children.
 Otherwise it visits the left child, and then the right child if `2 * pos + 1 < width(h - 1)`, as in `visit`.
 The bits after the last flag bit are 0.
 A format 2 proof proves at least one transaction.
-A proof of the coinbase transaction alone in a block without a witness commitment is a format 1 proof without entries.
+A proof of the coinbase transaction alone is a format 1 proof without entries, or a format 2 proof that proves position 0.
 
 ## Rationale
 
@@ -264,17 +288,20 @@ Format 1 gives each transaction its own branch, as the Bitcoin Core draft and th
 Verifying a branch is a single loop.
 The Electrum protocol uses plain branches for txid proofs, Esplora serves both plain branches and BIP 37 `merkleblock` proofs, and BOB's library uses plain branches for witness proofs.
 
-Format 2 uses the partial Merkle tree of [BIP 37](bip-0037.mediawiki), which doesn't repeat the hashes that several branches have in common.
-Bitcoin Knots uses partial trees, and Anthony Towns suggested them for the wtxids when reviewing bitcoin/bitcoin#32844[^partial-tree].
-For one transaction a format 2 proof is usually a few bytes larger, and smaller for the last transactions of a block, whose format 1 branches repeat the nodes the tree copies.
-For ten transactions spread evenly over block 481823, which has 1,696, a format 1 proof takes 4,523 bytes and a format 2 proof 3,325 bytes, header and coinbase transaction included.
+Format 2 is the layout of the witness proofs of Bitcoin Knots.
+It uses the partial Merkle tree of [BIP 37](bip-0037.mediawiki), which doesn't repeat the hashes that several branches have in common.
+It has the two cases Anthony Towns described when reviewing bitcoin/bitcoin#32844[^partial-tree], the pull request Knots took its implementation from.
+Without a witness commitment there's one tree, with the coinbase transaction and the proven transactions.
+With one, the coinbase transaction is proven in the transaction tree and the other transactions in the witness tree.
 
-Both formats prove the same thing with the same coinbase checks, and only the part after `coinbase_branch` differs.
+In block 976497, which has a witness commitment and 7,064 transactions, one transaction takes 1,424 bytes in format 1 and 1,473 in format 2, and ten spread evenly take 5,492 and 4,375, header and coinbase transaction included.
+Without a witness commitment format 2 needs no separate branch for the coinbase transaction, and in block 481823 one transaction takes 1,031 bytes in format 1 and 686 in format 2.
+
 A verifier that supports both needs `extract` in addition to `fold`.
 
 ### Partial trees as in BIP 37
 
-Format 2 encodes the tree exactly as the `merkleblock` message of BIP 37 does, which is also the encoding of Bitcoin Core's `CPartialMerkleTree`.
+Format 2 encodes each tree exactly as the `merkleblock` message of BIP 37 does, which is also the encoding of Bitcoin Core's `CPartialMerkleTree`.
 
 BIP 37 doesn't say what the padding bits of the last flag byte are.
 Bitcoin Core writes them as zeros and doesn't look at them when it reads a tree.
@@ -282,24 +309,27 @@ This document requires them to be zero, as it requires compact size integers in 
 Checking them needs the number of flag bits the traversal used, which `CPartialMerkleTree` doesn't expose.
 
 The transaction count isn't proven.
-The tree has to be as deep as `coinbase_branch`, but a `tx_count` that only changes the tree where the proof doesn't descend gives the same root.
+The coinbase transaction fixes the height of the trees, but a `tx_count` that only changes a tree where the proof doesn't descend gives the same root.
 So a format 2 proof can have more than one encoding.
 BIP 37 has the same property, and the result of the verification doesn't include the count.
 Bitcoin Core's `verifytxoutproof` compares the count of a partial tree with that of the block, which is why a verifier that knows the count may reject a different one.
 The upper limit of 16,666 is the one Bitcoin Core applies to partial trees, the maximum block weight divided by the minimum weight of a transaction, rounded down.
 
-A format 2 proof has to match at least one leaf.
-A tree without a match proves no transaction, and a format 1 proof without entries already proves the header and the coinbase transaction alone.
+A format 2 proof has to prove at least one transaction, and the coinbase transaction counts.
+A format 1 proof without entries already proves the header and the coinbase transaction alone.
 
 ### One depth for all branches
 
-Every leaf of a Bitcoin Merkle tree is at the same depth, so the proof has one `depth` field.
-Every branch of format 1 has exactly that many hashes, and the partial tree of format 2 has to have that height.
+Every leaf of a Bitcoin Merkle tree is at the same depth, so format 1 has one `depth` field, and every branch has exactly that many hashes.
 Format 1 allows any depth up to 32, the size of its position field, although no valid block is deeper than 15.
-This is what protects against the ambiguity between a 64-byte transaction and an inner node of the tree[^leaf-node].
+The fixed depth is what protects against the ambiguity between a 64-byte transaction and an inner node of the tree[^leaf-node].
 A verifier that accepts branches of any length can be shown an inner node as if it were a transaction, or a transaction as if it were an inner node.
-With the length fixed by the coinbase branch neither works, and 64-byte transactions don't have to be rejected.
+With the depth fixed by the coinbase transaction neither works, and 64-byte transactions don't have to be rejected.
 The client checks SomberNight listed for Electrum require the two branches to have the same length for this reason[^checks], and BOB's library checks it too.
+
+In format 2 the coinbase transaction is the leaf at position 0 of `txid_tree`, which fixes the height of that tree in the same way.
+`wtxid_tree` is read at the same height `h` and has to have the same transaction count.
+A witness tree read at a height taken from its own count could show an inner node as a matched leaf, a wtxid that no transaction has.
 
 [BIP 54](bip-0054.md) would make a transaction invalid if its serialization without witness data is 64 bytes long.
 It says nothing about the serialization with witness data, which is what a leaf of the witness tree hashes.
@@ -343,6 +373,10 @@ Before BIP 34 that push can hold anything: in block 1 it reads as 486,604,799.
 The verifier would still need to know where the block is in its chain, and once it knows that, the coinbase adds nothing.
 The input also spares it from decoding script numbers.
 
+Format 2 states the case in its version, as Bitcoin Knots does, so that a parser knows which fields follow without the input.
+The version still has to agree with step 4.
+A block before activation with a commitment output takes version -1, and a prover that sets the version from the commitment output alone builds a proof that is rejected.
+
 ### The witness of the coinbase transaction
 
 The coinbase transaction has to be serialized with its witness when the block has a witness commitment and without one otherwise, which leaves one valid encoding of it.
@@ -351,14 +385,14 @@ Any proven transaction provides the root, and a format 1 proof without entries d
 Proving position 0 covers the case where the coinbase transaction is the only one of interest: its leaf is the zero hash that BIP 141 assigns to the coinbase.
 BIP 141 keeps the reserved value for commitments added by future soft forks, and proving it will matter if one of them uses it.
 
-In a block without a witness commitment, proving position 0 again would only repeat `coinbase_branch`.
-Both formats reject it, and a proof of the coinbase transaction alone is a format 1 proof without entries.
+In a block without a witness commitment, an entry at position 0 in format 1 would only repeat `coinbase_branch`, and it's rejected.
+Format 2 always has the coinbase transaction in `txid_tree`, and `prove_coinbase` says whether it's one of the proven transactions, as in Bitcoin Knots.
 
 ### Entries state the wtxid
 
 A verifier that already has the transaction could do without the `wtxid` field of format 1.
 With the wtxid in the proof, a batch can be checked before the transactions are fetched, and the result says which transactions were proven.
-In format 2 the wtxids are the matched leaves of the tree.
+In format 2 they're the matched leaves of `wtxid_tree`, or of `txid_tree` in a block without a witness commitment, where the wtxid is the txid.
 
 ### The header is part of the proof
 
@@ -374,13 +408,16 @@ The verification rules apply to each of them, with the coinbase transaction and 
 |---|---|---|---|---|---|
 | Block | header | header | hash | hash and height | height |
 | Coinbase transaction | yes | yes | yes | optional | no |
-| Coinbase branch | plain | partial Merkle tree | plain | plain, optional | no |
+| Coinbase branch | plain in format 1, partial Merkle tree in format 2 | partial Merkle tree | plain | plain, optional | no |
 | Branch of the transaction | plain or partial Merkle tree | partial Merkle tree | plain | plain | plain |
 | Number of transactions in the block | in format 2 | yes | yes | no | no |
 | Transactions per proof | several | several | one | one | one |
 
 The electrs proposal returns the root of the witness tree in place of the coinbase transaction.
 A client has to fetch the coinbase transaction and its branch separately to check that root.
+
+I ran the `CMerkleBlock` code of Bitcoin Knots 29, which `gettxoutproof` uses with `prove_witness`, on the mainnet and signet blocks of the test vectors.
+It builds the same bytes as the reference implementation, except in block 481823, where it sets version -2 from the commitment output.
 
 ## Backward Compatibility
 
@@ -390,7 +427,7 @@ Proofs of txids, such as those of [BIP 37](bip-0037.mediawiki) and `gettxoutproo
 ## Test Vectors
 
 The directory [test_vectors](bip-witness-inclusion-proofs/test_vectors) has two files.
-`valid.json` has 31 proofs that must be accepted, and `invalid.json` has 62 proofs that must be rejected, in both formats.
+`valid.json` has 33 proofs that must be accepted, and `invalid.json` has 74 proofs that must be rejected, in both formats.
 Each vector gives the serialized proof in hexadecimal and the value of `segwit_active` to verify it with.
 The `expected` object of a valid vector is the result of the verification: `block_hash`, `has_witness_commitment`, `coinbase_txid` and the `entries`, each with a `position` and a `wtxid`.
 The `error` field of an invalid vector names the first check that fails in the reference implementation.
@@ -412,7 +449,7 @@ For the transactions those fixtures cover, the format 1 proofs here contain the 
 ## Acknowledgements
 
 SomberNight described the contents of the proof and the checks a client makes in the discussion of Bitcoin Core pull request 32844.
-Luke Dashjr wrote the implementation in that pull request, which Bitcoin Knots ships.
+Luke Dashjr wrote the implementation in that pull request, which Bitcoin Knots ships and whose layout format 2 follows.
 Sjors Provoost wrote the draft that continues it, and its choice of mainnet blocks is reused here.
 Anthony Towns asked for the proofs to be documented in a BIP with test vectors, and suggested partial trees for them.
 

@@ -15,6 +15,11 @@ from typing import List, Optional, Tuple
 
 FORMAT_BRANCHES = 1
 FORMAT_PARTIAL_TREE = 2
+# A format 2 proof starts with one of these as a 4-byte little-endian signed
+# integer, as Bitcoin Knots serializes its witness proofs. They are negative
+# so that a proof can't be read as a block header, whose version is positive.
+VERSION_NO_COMMITMENT = -1
+VERSION_COMMITMENT = -2
 MAX_DEPTH = 32
 # Bitcoin Core's partial Merkle tree code accepts at most this many
 # transactions: the maximum block weight divided by the minimum weight of a
@@ -307,6 +312,29 @@ def extract_partial_tree(tree: PartialTree, height: int) -> Tuple[bytes, List[Tu
     return root, matches
 
 
+def serialize_partial_tree(tree: PartialTree) -> bytes:
+    """The encoding of the merkleblock message of BIP 37 and of Bitcoin
+    Core's CPartialMerkleTree."""
+    out = struct.pack("<I", tree.tx_count)
+    out += write_compact_size(len(tree.hashes)) + b"".join(tree.hashes)
+    out += write_compact_size(len(tree.flags)) + tree.flags
+    return out
+
+
+def read_partial_tree(r: "Reader") -> PartialTree:
+    tx_count = struct.unpack("<I", r.read(4))[0]
+    hashes = [r.read(32) for _ in range(r.compact_size())]
+    flags = r.read(r.compact_size())
+    return PartialTree(tx_count, hashes, flags)
+
+
+def check_tx_count(tree: PartialTree) -> int:
+    """The height of a partial tree, after checking its transaction count."""
+    if not 1 <= tree.tx_count <= MAX_TREE_TRANSACTIONS:
+        raise ProofError("BAD_TX_COUNT")
+    return tree_height(tree.tx_count)
+
+
 # --- proofs -----------------------------------------------------------------
 
 @dataclass
@@ -320,21 +348,31 @@ class Entry:
 class Proof:
     header: bytes
     coinbase_tx: bytes
-    coinbase_branch: List[bytes]
-    entries: List[Entry] = field(default_factory=list)      # format 1
-    tree: Optional[PartialTree] = None                      # format 2
+    coinbase_branch: List[bytes] = field(default_factory=list)  # format 1
+    entries: List[Entry] = field(default_factory=list)          # format 1
     format: int = FORMAT_BRANCHES
+    # Format 2. The transaction tree always proves the coinbase transaction
+    # at position 0. In a block with a witness commitment the transactions
+    # are proven in the witness tree, and otherwise in the transaction tree,
+    # where `prove_coinbase` says whether the coinbase transaction is one of
+    # the proven transactions. It is a byte, so that a proof with another
+    # value can be written for the test vectors.
+    txid_tree: Optional[PartialTree] = None
+    wtxid_tree: Optional[PartialTree] = None
+    prove_coinbase: int = 0
 
     def serialize(self) -> bytes:
+        if self.format == FORMAT_PARTIAL_TREE:
+            assert self.txid_tree is not None
+            version = VERSION_COMMITMENT if self.wtxid_tree is not None else VERSION_NO_COMMITMENT
+            out = struct.pack("<i", version) + self.header
+            out += serialize_partial_tree(self.txid_tree) + self.coinbase_tx
+            if self.wtxid_tree is not None:
+                return out + serialize_partial_tree(self.wtxid_tree)
+            return out + bytes([self.prove_coinbase])
         depth = len(self.coinbase_branch)
         out = bytes([self.format]) + self.header + self.coinbase_tx
         out += bytes([depth]) + b"".join(self.coinbase_branch)
-        if self.format == FORMAT_PARTIAL_TREE:
-            assert self.tree is not None
-            out += struct.pack("<I", self.tree.tx_count)
-            out += write_compact_size(len(self.tree.hashes)) + b"".join(self.tree.hashes)
-            out += write_compact_size(len(self.tree.flags)) + self.tree.flags
-            return out
         out += write_compact_size(len(self.entries))
         for entry in self.entries:
             assert len(entry.branch) == depth
@@ -342,30 +380,39 @@ class Proof:
         return out
 
 
+def read_coinbase(r: Reader) -> bytes:
+    start = r.pos
+    read_transaction(r)
+    return r.data[start:r.pos]
+
+
 def parse_proof(data: bytes) -> Proof:
     r = Reader(data)
-    fmt = r.read(1)[0]
-    if fmt not in (FORMAT_BRANCHES, FORMAT_PARTIAL_TREE):
-        raise ProofError("BAD_FORMAT")
-    header = r.read(HEADER_SIZE)
-    coinbase_start = r.pos
-    read_transaction(r)
-    coinbase_tx = data[coinbase_start:r.pos]
-    depth = r.read(1)[0]
-    if depth > MAX_DEPTH:
-        raise ProofError("BAD_DEPTH")
-    coinbase_branch = [r.read(32) for _ in range(depth)]
-    proof = Proof(header, coinbase_tx, coinbase_branch, format=fmt)
-    if fmt == FORMAT_PARTIAL_TREE:
-        tx_count = struct.unpack("<I", r.read(4))[0]
-        hashes = [r.read(32) for _ in range(r.compact_size())]
-        flags = r.read(r.compact_size())
-        proof.tree = PartialTree(tx_count, hashes, flags)
-    else:
+    if data[:1] == bytes([FORMAT_BRANCHES]):
+        r.read(1)
+        header = r.read(HEADER_SIZE)
+        coinbase_tx = read_coinbase(r)
+        depth = r.read(1)[0]
+        if depth > MAX_DEPTH:
+            raise ProofError("BAD_DEPTH")
+        proof = Proof(header, coinbase_tx, [r.read(32) for _ in range(depth)])
         for _ in range(r.compact_size()):
             position = struct.unpack("<I", r.read(4))[0]
             wtxid = r.read(32)
             proof.entries.append(Entry(position, wtxid, [r.read(32) for _ in range(depth)]))
+    else:
+        version = struct.unpack("<i", r.read(4))[0]
+        if version not in (VERSION_NO_COMMITMENT, VERSION_COMMITMENT):
+            raise ProofError("BAD_FORMAT")
+        header = r.read(HEADER_SIZE)
+        txid_tree = read_partial_tree(r)
+        proof = Proof(header, read_coinbase(r), format=FORMAT_PARTIAL_TREE, txid_tree=txid_tree)
+        if version == VERSION_COMMITMENT:
+            proof.wtxid_tree = read_partial_tree(r)
+        else:
+            proof.prove_coinbase = r.read(1)[0]
+            if proof.prove_coinbase > 1:
+                raise ProofError("BAD_PROVE_COINBASE")
     if r.pos != len(data):
         raise ProofError("TRAILING_DATA")
     return proof
@@ -396,8 +443,18 @@ def verify(data: bytes, segwit_active: bool) -> Result:
     coinbase = parse_transaction(proof.coinbase_tx)
     if not coinbase.is_coinbase():
         raise ProofError("NOT_COINBASE")
+    if proof.format == FORMAT_PARTIAL_TREE:
+        height = check_tx_count(proof.txid_tree)
+        txid_root, txid_matches = extract_partial_tree(proof.txid_tree, height)
+        if txid_root != merkle_root:
+            raise ProofError("MERKLE_ROOT_MISMATCH")
+        # The coinbase is a matched leaf at position 0. Its txid there also
+        # fixes the height of the tree, as the coinbase branch does in
+        # format 1.
+        if not txid_matches or txid_matches[0] != (0, coinbase.txid):
+            raise ProofError("COINBASE_NOT_IN_BLOCK")
     # The coinbase is the first transaction, the left node at every level.
-    if fold_branch(coinbase.txid, proof.coinbase_branch, 0) != merkle_root:
+    elif fold_branch(coinbase.txid, proof.coinbase_branch, 0) != merkle_root:
         raise ProofError("COINBASE_NOT_IN_BLOCK")
 
     commitment = witness_commitment(coinbase) if segwit_active else None
@@ -414,27 +471,38 @@ def verify(data: bytes, segwit_active: bool) -> Result:
 
     proven: List[Tuple[int, bytes]] = []
     if proof.format == FORMAT_PARTIAL_TREE:
-        tree = proof.tree
-        if not 1 <= tree.tx_count <= MAX_TREE_TRANSACTIONS or tree_height(tree.tx_count) != depth:
-            raise ProofError("BAD_TX_COUNT")
-        root, matches = extract_partial_tree(tree, depth)
-        if not matches:
-            raise ProofError("NO_MATCH")
-        for position, leaf in matches:
-            if position == 0:
-                if not committed:
-                    raise ProofError("COINBASE_ENTRY")
-                # The coinbase leaf of the witness tree is all zeros.
-                if leaf != ZERO_HASH:
-                    raise ProofError("COINBASE_LEAF_NOT_ZERO")
-                proven.append((0, coinbase.wtxid))
-            else:
-                proven.append((position, leaf))
+        # The version says which case the prover saw. A prover that picks it
+        # from the commitment output alone gets the blocks before activation
+        # wrong.
+        if committed != (proof.wtxid_tree is not None):
+            raise ProofError("VERSION_MISMATCH")
         if committed:
+            if len(txid_matches) != 1:
+                raise ProofError("EXTRA_MATCH")
+            # One transaction count for both trees keeps the witness tree at
+            # the height the coinbase fixed for the transaction tree.
+            if proof.wtxid_tree.tx_count != proof.txid_tree.tx_count:
+                raise ProofError("TX_COUNT_MISMATCH")
+            root, matches = extract_partial_tree(proof.wtxid_tree, height)
+            if not matches:
+                raise ProofError("NO_MATCH")
+            for position, leaf in matches:
+                if position == 0:
+                    # The coinbase leaf of the witness tree is all zeros.
+                    if leaf != ZERO_HASH:
+                        raise ProofError("COINBASE_LEAF_NOT_ZERO")
+                    proven.append((0, coinbase.wtxid))
+                else:
+                    proven.append((position, leaf))
             if sha256d(root + reserved_value) != commitment:
                 raise ProofError("COMMITMENT_MISMATCH")
-        elif root != merkle_root:
-            raise ProofError("MERKLE_ROOT_MISMATCH")
+        else:
+            # No transaction in the block has a witness: wtxid equals txid.
+            if proof.prove_coinbase:
+                proven.append((0, coinbase.wtxid))
+            proven += txid_matches[1:]
+            if not proven:
+                raise ProofError("NO_MATCH")
     else:
         previous = -1
         for entry in proof.entries:
@@ -489,17 +557,27 @@ def make_proof(block: bytes, positions: List[int], segwit_active: bool, fmt: int
     if any(p < 0 or p >= len(txs) for p in positions):
         raise ValueError("position outside the block")
     committed = segwit_active and witness_commitment(coinbase) is not None
+    wleaves = [ZERO_HASH] + [tx.wtxid for tx in txs[1:]]
+    if fmt == FORMAT_PARTIAL_TREE:
+        # The layout of Bitcoin Knots: the transaction tree proves the
+        # coinbase transaction, and with a witness commitment the witness
+        # tree proves the transactions.
+        if not positions:
+            raise ValueError("a format 2 proof needs at least one transaction")
+        proof = Proof(header, coinbase.raw, format=FORMAT_PARTIAL_TREE)
+        if committed:
+            proof.txid_tree = build_partial_tree(txids, [0])
+            proof.wtxid_tree = build_partial_tree(wleaves, positions)
+        else:
+            proof.txid_tree = build_partial_tree(txids, [0] + [p for p in positions if p != 0])
+            proof.prove_coinbase = 1 if positions[0] == 0 else 0
+        return proof.serialize()
     if committed:
-        leaves = [ZERO_HASH] + [tx.wtxid for tx in txs[1:]]
+        leaves = wleaves
     else:
         leaves = txids
         # The coinbase is proven by its own branch and is not an entry here.
         positions = [p for p in positions if p != 0]
-    proof = Proof(header, coinbase.raw, merkle_branch(txids, 0), format=fmt)
-    if fmt == FORMAT_PARTIAL_TREE:
-        if not positions:
-            raise ValueError("a format 2 proof needs at least one transaction")
-        proof.tree = build_partial_tree(leaves, positions)
-    else:
-        proof.entries = [Entry(p, txs[p].wtxid, merkle_branch(leaves, p)) for p in positions]
+    proof = Proof(header, coinbase.raw, merkle_branch(txids, 0))
+    proof.entries = [Entry(p, txs[p].wtxid, merkle_branch(leaves, p)) for p in positions]
     return proof.serialize()
