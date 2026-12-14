@@ -89,26 +89,17 @@ An implementation must still accept such a field when it parses a PSBT, and keep
 
 ===Roles===
 
-In BIP 445 a coordinator selects the signers and aggregates their partial signatures.
-In a PSBT, the updater selects the signers and the finalizer aggregates.
-
 ====Updater====
 
 When an updater observes a Taproot output whose output key or internal key is a threshold public key that it is aware of, or a key derived from one, it can add the data that the signers need.
 
 If the key is the internal key, the updater should add <tt>PSBT_IN_TAP_INTERNAL_KEY</tt>, and <tt>PSBT_IN_TAP_MERKLE_ROOT</tt> if the output has a script tree.
 If the key was derived from the threshold public key, the updater should add a <tt>PSBT_IN_TAP_BIP32_DERIVATION</tt> field for the derived key, containing the fingerprint of the threshold public key and the derivation path from the threshold public key.
-Only unhardened derivation is possible, since there is no threshold private key to derive from.
-This document does not specify how a chain code is assigned to a threshold public key.
 The updater may add a <tt>PSBT_GLOBAL_XPUB</tt> field with an extended public key that has the threshold public key, its chain code, depth 0 and child number 0.
-The value of that field is the fingerprint of the threshold public key, with no path element.
 
 The updater selects the signers by adding a <tt>PSBT_IN_FROST_SIGNERS</tt> field.
-The field must list at least as many identifiers as the threshold of the group.
-The updater can add the field before or after the participants have added their public nonces.
 
 To select other signers, the updater starts from a new PSBT for the same transaction and adds a <tt>PSBT_IN_FROST_SIGNERS</tt> field with the new selection.
-The updater may add to the new PSBT the <tt>PSBT_IN_FROST_PUB_NONCE</tt> fields of the participants that have not added a partial signature.
 The updater must not add to the new PSBT any <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field of the earlier PSBT, nor the <tt>PSBT_IN_FROST_PUB_NONCE</tt> field of a participant that has added a partial signature.
 
 Updaters should add <tt>PSBT_OUT_TAP_INTERNAL_KEY</tt> and <tt>PSBT_OUT_TAP_BIP32_DERIVATION</tt> to outputs in the same way, to aid in change detection.
@@ -118,25 +109,20 @@ Updaters should add <tt>PSBT_OUT_TAP_INTERNAL_KEY</tt> and <tt>PSBT_OUT_TAP_BIP3
 A signer holds its participant identifier, its secret share, the threshold public key, the threshold and the number of participants of its group, and the chain code if the group derives keys.
 The signer must take them from its own storage, and never from a PSBT.
 
-To sign an input, a signer first determines the key that signs.
-That key is the threshold public key, or a key derived from it by unhardened [[bip-0032.mediawiki|BIP 32]] derivation, with the signer's own chain code, along the path of a <tt>PSBT_IN_TAP_BIP32_DERIVATION</tt> field that has the fingerprint of the threshold public key and whose keydata is the derived key, as x-only.
+The key that signs an input is the threshold public key, or a key derived from it by unhardened [[bip-0032.mediawiki|BIP 32]] derivation, with the signer's own chain code, along the path of a <tt>PSBT_IN_TAP_BIP32_DERIVATION</tt> field that has the fingerprint of the threshold public key and whose keydata is the derived key, as x-only.
 The signer signs the input only if that key, as x-only, is the Taproot output key, or is the key in <tt>PSBT_IN_TAP_INTERNAL_KEY</tt> and gives the Taproot output key when tweaked as in [[bip-0341.mediawiki|BIP 341]], with the Merkle root in <tt>PSBT_IN_TAP_MERKLE_ROOT</tt> or with none if that field is absent.
 The tweaks given to the BIP 445 algorithms are the BIP 32 tweaks of the derivation as plain tweaks, followed in the second case by the BIP 341 tweak as an x-only tweak.
 The signer must not apply any other tweak.
-The threshold public key with these tweaks applied is the tweaked threshold public key of the signing session, and, as x-only, it is the Taproot output key.
 The fields of the signing session are the <tt>PSBT_IN_FROST_SIGNERS</tt> field that has the threshold public key in its keydata, and the <tt>PSBT_IN_FROST_PUB_NONCE</tt> and <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> fields that have the tweaked threshold public key in theirs.
-The signer uses no other field of these three types, and puts the tweaked threshold public key in the keydata of the fields it adds.
+The signer uses no other field of these three types.
 If a <tt>PSBT_GLOBAL_XPUB</tt> field has the threshold public key with a chain code other than the signer's own, the signer must fail.
 A signer that holds no chain code must fail if a <tt>PSBT_GLOBAL_XPUB</tt> field has the threshold public key.
 
-The message is the BIP 341 signature hash of the input for the key path, which the signer computes from the PSBT.
-The sighash type is the one in <tt>PSBT_IN_SIGHASH_TYPE</tt>, or <tt>SIGHASH_DEFAULT</tt> if that field is absent.
+The message is the BIP 341 signature hash of the input for the key path, with the sighash type in <tt>PSBT_IN_SIGHASH_TYPE</tt>, or <tt>SIGHASH_DEFAULT</tt> if that field is absent.
 Every input is a separate signing session with its own secret nonce.
 
 If there is no <tt>PSBT_IN_FROST_PUB_NONCE</tt> field for the signer's identifier, and <tt>PSBT_IN_FROST_SIGNERS</tt> is absent or lists that identifier, the signer runs <tt>NonceGen</tt> and adds the public nonce in a <tt>PSBT_IN_FROST_PUB_NONCE</tt> field.
 BIP 445 recommends giving <tt>NonceGen</tt> the optional arguments that are known when the nonce is generated.
-For an input they are the signer's secret share, its identifier, its public share, the x-only Taproot output key and the message.
-The secret nonce stays with the signer and must not be added to the PSBT.
 
 A signer produces a partial signature only if:
 
@@ -146,12 +132,11 @@ A signer produces a partial signature only if:
 * The <tt>PSBT_IN_FROST_PUB_NONCE</tt> field for its own identifier has the public nonce of a secret nonce that the signer holds and has not used.
 * There is no <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field for its identifier.
 
-If the fourth condition is not met, the signer must not sign and must not replace its <tt>PSBT_IN_FROST_PUB_NONCE</tt> field.
+If the fourth condition is not met, the signer must not replace its <tt>PSBT_IN_FROST_PUB_NONCE</tt> field.
 
 The signer runs <tt>NonceAgg</tt> on the public nonces of the listed identifiers, and <tt>Sign</tt> with the session context made of its own key material, the listed identifiers, the aggregate nonce, the tweaks and the message.
 The signer adds the partial signature in a <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field and erases the secret nonce.
 In a PSBT of version 2, a signer that adds a <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field must update <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt> as [[bip-0370.mediawiki|BIP 370]] requires of a signer that adds a signature with the same sighash type.
-Public nonces of identifiers that are not listed are not used.
 A secret nonce must not be used for more than one partial signature, and a signer that cannot tell whether it has used a secret nonce must treat that secret nonce as used.
 
 ====Combiner====
@@ -161,17 +146,15 @@ A combiner must fail if two PSBTs have a <tt>PSBT_IN_FROST_SIGNERS</tt>, <tt>PSB
 ====Finalizer====
 
 The finalizer determines the tweaks, the tweaked threshold public key and the message as a signer does.
-A finalizer that does not hold the threshold public key may take it from the keydata of <tt>PSBT_IN_FROST_SIGNERS</tt>, and one that does not hold the chain code may take the chain code from <tt>PSBT_GLOBAL_XPUB</tt>.
+A finalizer may take the threshold public key from the keydata of <tt>PSBT_IN_FROST_SIGNERS</tt>, and the chain code from <tt>PSBT_GLOBAL_XPUB</tt>.
 When every identifier listed in <tt>PSBT_IN_FROST_SIGNERS</tt> has a <tt>PSBT_IN_FROST_PUB_NONCE</tt> field and a <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field of the signing session, the finalizer can produce the signature.
 
 The finalizer runs <tt>NonceAgg</tt> and <tt>PartialSigAgg</tt> on the public nonces and the partial signatures of the listed identifiers.
-The result of <tt>PartialSigAgg</tt> does not depend on the threshold and the number of participants that <tt>PartialSigAgg</tt> is given, and a finalizer that does not know them uses a threshold of 1 and 128 participants.
+A finalizer that does not know the threshold and the number of participants uses a threshold of 1 and 128 participants, which do not change the result of <tt>PartialSigAgg</tt>.
 The finalizer must verify the result as a [[bip-0340.mediawiki|BIP 340]] signature for the Taproot output key and the message, and must not add the signature if the verification fails.
-A finalizer that holds the public shares can run <tt>PartialSigVerify</tt> to find the invalid partial signature.
 
 The signature goes in <tt>PSBT_IN_TAP_KEY_SIG</tt>, followed by the sighash type as a single byte if the type is not <tt>SIGHASH_DEFAULT</tt>.
 A signer that adds the last partial signature may aggregate and add the signature itself, following the same rules.
-Finalizers should remove the fields defined in this document after <tt>PSBT_IN_FINAL_SCRIPTWITNESS</tt> is constructed.
 
 ==Rationale==
 
