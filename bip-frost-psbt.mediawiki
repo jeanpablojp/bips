@@ -191,6 +191,13 @@ This document requires the refusal, because signers that saw the dropped value w
 
 ==Test Vectors==
 
+The test vectors are in [[bip-frost-psbt/vectors.json|vectors.json]].
+The file has valid and invalid PSBTs for each of the three fields, complete signing sessions with the PSBT after every step, and cases for the signer, the combiner and the finalizer.
+[[bip-frost-psbt/gen_vectors.py|gen_vectors.py]] writes it with fixed keys and with fixed bytes in place of the random ones, so that it comes out the same on every run.
+
+When two copies of a PSBT differ in <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt>, [[bip-0174.mediawiki|BIP 174]] lets a combiner keep either value, and neither [[bip-0370.mediawiki|BIP 370]] nor this document has another rule for it.
+In the test vectors the combined PSBT has a modifiable flag set only if every copy has it set, and the Has SIGHASH_SINGLE flag set if any copy has it set, which is what Bitcoin Core does.
+
 ==Backwards Compatibility==
 
 This document adds new fields to the existing PSBT format.
@@ -198,6 +205,9 @@ Software that follows [[bip-0174.mediawiki|BIP 174]] and does not know these fie
 A combiner that does not know them may keep either of two conflicting values, and the session can then fail at the finalizer, which verifies the signature before adding it.
 
 ==Reference Implementation==
+
+A reference implementation in Python is in [[bip-frost-psbt/reference.py|reference.py]], and [[bip-frost-psbt/tests.py|tests.py]] takes every case of the test vectors through it.
+It must not be used with real keys.
 
 ==Copyright==
 
