@@ -9,7 +9,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from reference import ProofError, proof_from_json, proof_from_json_text, proof_to_json, verify  # noqa: E402
+from reference import ProofError, verify  # noqa: E402
 
 
 def display(h: bytes) -> str:
@@ -24,9 +24,6 @@ def load(name):
 def check_valid(vector) -> bool:
     proof = bytes.fromhex(vector["proof"])
     try:
-        if proof_to_json(proof) != vector["json"] or proof_from_json(vector["json"]) != proof:
-            print(f"FAIL (JSON form differs): {vector['comment']}")
-            return False
         result = verify(proof, vector["segwit_active"])
     except ProofError as e:
         print(f"FAIL (rejected with {e.code}): {vector['comment']}")
@@ -55,37 +52,11 @@ def check_invalid(vector) -> bool:
     return False
 
 
-def check_json_equivalent(vector) -> bool:
-    try:
-        if proof_from_json_text(vector["text"]) == bytes.fromhex(vector["proof"]):
-            return True
-    except ProofError as e:
-        print(f"FAIL (rejected with {e.code}): {vector['comment']}")
-        return False
-    print(f"FAIL (different bytes): {vector['comment']}")
-    return False
-
-
-def check_json_invalid(vector) -> bool:
-    try:
-        proof_from_json_text(vector["text"])
-    except ProofError as e:
-        if e.code != vector["error"]:
-            print(f"FAIL (rejected with {e.code}, expected {vector['error']}): {vector['comment']}")
-            return False
-        return True
-    print(f"FAIL (accepted): {vector['comment']}")
-    return False
-
-
 def main() -> int:
     failures = 0
-    json_vectors = load("json.json")
     for name, vectors, check in (
         ("valid.json", load("valid.json"), check_valid),
         ("invalid.json", load("invalid.json"), check_invalid),
-        ("json.json equivalent", json_vectors["equivalent"], check_json_equivalent),
-        ("json.json invalid", json_vectors["invalid"], check_json_invalid),
     ):
         passed = sum(check(v) for v in vectors)
         failures += len(vectors) - passed

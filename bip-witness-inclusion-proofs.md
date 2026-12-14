@@ -16,7 +16,7 @@
 
 This document specifies a proof that a transaction with a given wtxid is included in a block, and the rules for verifying it against the block header.
 Unlike a Merkle proof of the txid, it covers the witness data of the transaction.
-The proof has two formats, one with a Merkle branch for each transaction and one with a partial Merkle tree as in BIP 37, and a JSON form for interfaces that return JSON.
+The proof has two formats, one with a Merkle branch for each transaction and one with a partial Merkle tree as in BIP 37.
 
 ## Motivation
 
@@ -43,7 +43,7 @@ Two of them came up in the test vectors for this document.
 A verifier that only has the header can be shown a valid branch for a position past the last transaction of the block.
 And the commitment output doesn't say which tree a transaction has to be proven in, because miners were adding it months before segwit activated.
 
-This document specifies the contents of the proof, its two formats, a JSON form and the verification rules.
+This document specifies the contents of the proof, its two formats and the verification rules.
 Its test vectors include proofs that a verifier must reject.
 
 ## Specification
@@ -53,7 +53,7 @@ Its test vectors include proofs that a verifier must reject.
 `SHA256d(x)` is `SHA256(SHA256(x))`, and `a || b` is the concatenation of two byte strings.
 Hashes are 32-byte strings in the order the hash function outputs them.
 Software that displays hashes in hexadecimal usually reverses the bytes.
-In this document only the JSON form and the `expected` objects of the test vectors do.
+In this document only the `expected` objects of the test vectors do.
 
 The txid of a transaction is `SHA256d` of its serialization without witness data.
 Its wtxid is `SHA256d` of its serialization as defined in [BIP 144](bip-0144.mediawiki), with witness data if it has any.
@@ -250,42 +250,6 @@ The bits after the last flag bit are 0.
 A format 2 proof proves at least one transaction.
 A proof of the coinbase transaction alone in a block without a witness commitment is a format 1 proof without entries.
 
-### JSON form
-
-An interface that returns JSON, such as an RPC method or the Electrum protocol, can give a proof as a JSON text, as defined in RFC 8259[^json], whose value is an object with the following keys.
-
-| Key | Format | Value |
-|---|---|---|
-| `format` | 1 and 2 | The number 1 or 2 |
-| `header` | 1 and 2 | `header` as a hexadecimal string |
-| `coinbase_tx` | 1 and 2 | `coinbase_tx` as a hexadecimal string |
-| `coinbase_branch` | 1 and 2 | `coinbase_branch` as an array of hashes |
-| `entries` | 1 | An array with one object for each entry, with the keys `pos`, the position as a number, `wtxid`, a hash, and `branch`, an array of hashes |
-| `tx_count` | 2 | `tx_count` as a number |
-| `hashes` | 2 | `hashes` as an array of hashes |
-| `flags` | 2 | `flags` as a hexadecimal string |
-
-A hash is a string of 64 hexadecimal digits with its bytes reversed, the way Bitcoin software displays txids.
-The other hexadecimal strings keep the byte order of the serialization.
-Writers use lower case digits, and readers accept both cases.
-Keys and strings are read after their escape sequences are decoded.
-The values of `format`, `pos` and `tx_count` are written in decimal digits only, without a sign, a fraction or an exponent.
-Readers ignore keys other than those of the format, in the object and in its entries, so an interface can add its own with any JSON value, such as the height of the block.
-
-The object maps to the serialization with the same fields.
-`depth` is the length of `coinbase_branch`, `entry_count` and `hash_count` are the lengths of `entries` and `hashes`, and `flag_count` is the number of bytes in `flags`.
-The object is not a valid proof if:
-
-* `format` is not 1 or 2, or a key of its format is missing from the object or from one of its entries.
-* A key of its format appears more than once in the object or in one of its entries.
-* A value of a key of the format has another JSON type than the table gives, or is a number that is not written in digits only or is greater than `0xffffffff`.
-* A hexadecimal string has a character that is not a hexadecimal digit, or an odd number of digits.
-* `header` is not 80 bytes, a hash is not 32 bytes, or `coinbase_tx` is not exactly one transaction that is valid as described in Serialization, with no bytes left over.
-* `coinbase_branch` has more than 32 hashes, or the `branch` of an entry does not have as many hashes as `coinbase_branch`.
-
-Otherwise it is verified as the serialization it maps to.
-A reader may set limits on the texts it accepts, such as on their size or on how deeply they nest, as RFC 8259 allows.
-
 ## Rationale
 
 ### The coinbase transaction is included in full
@@ -401,27 +365,6 @@ In format 2 the wtxids are the matched leaves of the tree.
 The proof carries the 80-byte header instead of the block hash.
 The verifier needs the Merkle root for step 3, and it can hash the header to find the block in its chain and learn the height.
 
-### The JSON form
-
-The Bitcoin Core draft and the Electrum protocol draft both return JSON, with different keys.
-If both used this mapping, a client could check a proof from either with the same code, and turn it into the serialization and back without changing what is verified.
-The keys follow the names of the serialization, except `pos`, which is what the Electrum protocol and the Core draft call the position.
-Hashes are reversed because that's how both show txids and branches.
-
-The keys aren't those of the Bitcoin Core draft.
-That draft gives the hash of the block and its number of transactions, and its verifier looks the block up by the hash and compares the number with the one the node has.
-A client with only headers doesn't have that number.
-This document carries the header, as the serialization does, and checks positions with the depth and by rejecting a node equal to its left sibling.
-In the draft each transaction also names the tree of its branch, with a `txid` or a `wtxid` key, and the coinbase transaction is the first in the list.
-Here the tree follows from the coinbase transaction and `segwit_active`, so an entry has a single `branch` and the branch of the coinbase transaction has its own key.
-
-`coinbase_tx` has to be exactly one transaction so that the fields of the object are the fields of the proof.
-Without that rule, bytes could move from the end of `coinbase_tx` into `coinbase_branch` and still serialize to a proof that verifies, with a `coinbase_tx` field that isn't the coinbase transaction.
-A key of the format can't appear twice because JSON readers differ on which of the values they keep.
-With the keys of both formats in one object, two readers could find two different valid proofs.
-Other keys can repeat, since they don't change the proof.
-The numbers are plain digits for a similar reason: readers differ on what they do with `1.0` or `-0`.
-
 ### Existing formats
 
 The table compares this document with the formats in use or proposed in November 2026.
@@ -446,14 +389,12 @@ Proofs of txids, such as those of [BIP 37](bip-0037.mediawiki) and `gettxoutproo
 
 ## Test Vectors
 
-The directory [test_vectors](bip-witness-inclusion-proofs/test_vectors) has three files.
+The directory [test_vectors](bip-witness-inclusion-proofs/test_vectors) has two files.
 `valid.json` has 31 proofs that must be accepted, and `invalid.json` has 62 proofs that must be rejected, in both formats.
 Each vector gives the serialized proof in hexadecimal and the value of `segwit_active` to verify it with.
-A valid vector also gives the proof in JSON form, and its `expected` object is the result of the verification: `block_hash`, `has_witness_commitment`, `coinbase_txid` and the `entries`, each with a `position` and a `wtxid`.
+The `expected` object of a valid vector is the result of the verification: `block_hash`, `has_witness_commitment`, `coinbase_txid` and the `entries`, each with a `position` and a `wtxid`.
 The `error` field of an invalid vector names the first check that fails in the reference implementation.
 Other implementations only need to reject the proof.
-`json.json` has JSON texts for the reader: 8 that a writer wouldn't produce but that map to the given serialization, and 35 that are not valid proofs.
-They are texts and not objects, so that repeated keys and the way numbers are written reach the reader unchanged.
 
 The proofs are for mainnet blocks 1, 586, 481823, 481828, 484645, 489125 and 976497, for signet block 331464, and for synthetic blocks built by the generator.
 In the coinbase transaction of block 976497 the commitment output is followed by other outputs, and in the signet block it also carries the signet solution.
@@ -465,7 +406,7 @@ For the transactions those fixtures cover, the format 1 proofs here contain the 
 
 ## Reference Implementation
 
-[reference.py](bip-witness-inclusion-proofs/reference.py) builds and verifies proofs in both formats and converts them to and from the JSON form, in Python 3.9 or later, using only the standard library.
+[reference.py](bip-witness-inclusion-proofs/reference.py) builds and verifies proofs in both formats, in Python 3.9 or later, using only the standard library.
 [run_test_vectors.py](bip-witness-inclusion-proofs/run_test_vectors.py) runs the test vectors against it, and [gen_test_vectors.py](bip-witness-inclusion-proofs/gen_test_vectors.py) regenerates them from the raw blocks.
 
 ## Acknowledgements
@@ -490,5 +431,4 @@ The test vectors are also available under CC0-1.0, as the LICENSE file in their 
 [^electrs]: [Blockstream/electrs#235](https://github.com/Blockstream/electrs/pull/235).
 [^bob]: [contracts/src/utils/WitnessTx.sol](https://github.com/bob-collective/bob/blob/15d6e7c0dfebbd07a391069f55edef242c99f4c9/contracts/src/utils/WitnessTx.sol) in the BOB repository.
 [^advisory]: In August 2026 the ordspv project published [an advisory](https://github.com/ordspv/ordspv/blob/f449d2fc57d3f51fe2bdfb3610d16229d2030992/docs/advisories/2026-08-04-verification-defects-0.2.x.md) about three defects in its own proof verification.
-[^json]: [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259), The JavaScript Object Notation (JSON) Data Interchange Format.
 [^leaf-node]: Sergio Demian Lerner, [Leaf-Node weakness in Bitcoin Merkle Tree Design](https://bitslog.com/2018/06/09/leaf-node-weakness-in-bitcoin-merkle-tree-design/), 2018.

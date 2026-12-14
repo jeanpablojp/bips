@@ -3,14 +3,12 @@
 """Reference implementation of witness transaction inclusion proofs.
 
 Standard library only. Hashes are handled in internal byte order, the
-order in which they are hashed. Hex strings shown to users (txids, block
-hashes, and the hashes of the JSON form) use the reversed order, as
-elsewhere in Bitcoin software.
+order in which they are hashed. Hex strings shown to users (txids and
+block hashes) use the reversed order, as elsewhere in Bitcoin software.
 """
 
 import bisect
 import hashlib
-import json
 import struct
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
@@ -469,174 +467,6 @@ def verify(data: bytes, segwit_active: bool) -> Result:
         coinbase_txid=coinbase.txid,
         entries=proven,
     )
-
-
-# --- JSON form --------------------------------------------------------------
-
-def _display(h: bytes) -> str:
-    return h[::-1].hex()
-
-
-def proof_to_json(data: bytes) -> dict:
-    """The JSON form of a serialized proof. Hashes are reversed, as Bitcoin
-    software displays them; the header, the coinbase transaction and the
-    flag bytes are given as they are in the serialization."""
-    p = parse_proof(data)
-    out = {
-        "format": p.format,
-        "header": p.header.hex(),
-        "coinbase_tx": p.coinbase_tx.hex(),
-        "coinbase_branch": [_display(h) for h in p.coinbase_branch],
-    }
-    if p.format == FORMAT_PARTIAL_TREE:
-        out["tx_count"] = p.tree.tx_count
-        out["hashes"] = [_display(h) for h in p.tree.hashes]
-        out["flags"] = p.tree.flags.hex()
-    else:
-        out["entries"] = [{"pos": e.position, "wtxid": _display(e.wtxid),
-                           "branch": [_display(h) for h in e.branch]} for e in p.entries]
-    return out
-
-
-def _json_bytes(value, size: Optional[int] = None) -> bytes:
-    if not isinstance(value, str) or len(value) % 2:
-        raise ProofError("BAD_JSON")
-    try:
-        out = bytes.fromhex(value)
-    except ValueError:
-        raise ProofError("BAD_JSON") from None
-    if len(out) * 2 != len(value) or (size is not None and len(out) != size):
-        raise ProofError("BAD_JSON")
-    return out
-
-
-def _json_hash(value) -> bytes:
-    return _json_bytes(value, 32)[::-1]
-
-
-def _json_uint32(value) -> int:
-    # type() and not isinstance(): bool and _SignedInt are subclasses of int.
-    if type(value) is not int or not 0 <= value <= 0xffffffff:
-        raise ProofError("BAD_JSON")
-    return value
-
-
-def _json_list(obj: dict, key: str) -> list:
-    value = obj.get(key)
-    if not isinstance(value, list):
-        raise ProofError("BAD_JSON")
-    return value
-
-
-KEYS = {
-    FORMAT_BRANCHES: {"format", "header", "coinbase_tx", "coinbase_branch", "entries"},
-    FORMAT_PARTIAL_TREE: {"format", "header", "coinbase_tx", "coinbase_branch", "tx_count", "hashes", "flags"},
-}
-ENTRY_KEYS = {"pos", "wtxid", "branch"}
-
-
-def _check_repeated(obj: dict, keys) -> None:
-    # Objects from read_json record the keys that appeared more than once.
-    if keys & getattr(obj, "repeated", frozenset()):
-        raise ProofError("BAD_JSON")
-
-
-def proof_from_json(obj) -> bytes:
-    """The serialization of a proof in JSON form, given as the value a JSON
-    reader returns. Raises ProofError with code BAD_JSON if a key is
-    missing, a value has the wrong type or size, the coinbase transaction
-    is not exactly one transaction, or the coinbase branch has more than 32
-    hashes. Keys other than those of the format are ignored. Numbers have
-    to be Python ints, which the json module returns only for numbers
-    written without a fraction or an exponent."""
-    if not isinstance(obj, dict):
-        raise ProofError("BAD_JSON")
-    _check_repeated(obj, {"format"})
-    fmt = obj.get("format")
-    if type(fmt) is not int or fmt not in (FORMAT_BRANCHES, FORMAT_PARTIAL_TREE):
-        raise ProofError("BAD_JSON")
-    _check_repeated(obj, KEYS[fmt])
-    header = _json_bytes(obj.get("header"), HEADER_SIZE)
-    coinbase_tx = _json_bytes(obj.get("coinbase_tx"))
-    # The field has to be one transaction on its own. Otherwise bytes could
-    # move between coinbase_tx and coinbase_branch and still serialize to a
-    # valid proof, with a coinbase_tx field that is not the coinbase.
-    try:
-        parse_transaction(coinbase_tx)
-    except ProofError:
-        raise ProofError("BAD_JSON") from None
-    coinbase_branch = [_json_hash(h) for h in _json_list(obj, "coinbase_branch")]
-    depth = len(coinbase_branch)
-    if depth > MAX_DEPTH:
-        raise ProofError("BAD_JSON")
-    out = bytes([fmt]) + header + coinbase_tx + bytes([depth]) + b"".join(coinbase_branch)
-    if fmt == FORMAT_PARTIAL_TREE:
-        hashes = [_json_hash(h) for h in _json_list(obj, "hashes")]
-        flags = _json_bytes(obj.get("flags"))
-        out += struct.pack("<I", _json_uint32(obj.get("tx_count")))
-        return out + write_compact_size(len(hashes)) + b"".join(hashes) + write_compact_size(len(flags)) + flags
-    entries = _json_list(obj, "entries")
-    out += write_compact_size(len(entries))
-    for entry in entries:
-        if not isinstance(entry, dict):
-            raise ProofError("BAD_JSON")
-        _check_repeated(entry, ENTRY_KEYS)
-        branch = [_json_hash(h) for h in _json_list(entry, "branch")]
-        if len(branch) != depth:
-            raise ProofError("BAD_JSON")
-        out += struct.pack("<I", _json_uint32(entry.get("pos"))) + _json_hash(entry.get("wtxid")) + b"".join(branch)
-    return out
-
-
-class _JsonObject(dict):
-    """A JSON object that records the keys that appeared more than once.
-    The json module decodes escape sequences in keys before this sees them."""
-    repeated = frozenset()
-
-
-def _object(pairs) -> _JsonObject:
-    obj = _JsonObject()
-    repeated = set()
-    for key, value in pairs:
-        if key in obj:
-            repeated.add(key)
-        obj[key] = value
-    obj.repeated = frozenset(repeated)
-    return obj
-
-
-class _SignedInt(int):
-    """An integer written with a minus sign, such as -0."""
-
-
-def _int(literal: str) -> int:
-    return _SignedInt(literal) if literal.startswith("-") else int(literal)
-
-
-def _not_json(constant):
-    # Python reads NaN, Infinity and -Infinity, which are not JSON.
-    raise ProofError("BAD_JSON")
-
-
-def read_json(text: str):
-    """Parse a JSON text as RFC 8259 defines it. Numbers written with a
-    fraction or an exponent come back as floats and those written with a
-    minus sign as _SignedInt, so proof_from_json can reject them where the
-    format needs plain digits."""
-    try:
-        return json.loads(text, object_pairs_hook=_object, parse_int=_int, parse_constant=_not_json)
-    except (ValueError, RecursionError):
-        # RecursionError: nesting deeper than the interpreter allows, one of
-        # the limits RFC 8259 lets a reader set.
-        raise ProofError("BAD_JSON") from None
-
-
-def proof_from_json_text(text: str) -> bytes:
-    return proof_from_json(read_json(text))
-
-
-def verify_json_text(text: str, segwit_active: bool) -> Result:
-    return verify(proof_from_json_text(text), segwit_active)
 
 
 # --- building proofs --------------------------------------------------------

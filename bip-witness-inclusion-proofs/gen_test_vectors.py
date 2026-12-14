@@ -37,8 +37,7 @@ BLOCKS_DIR = sys.argv[1]
 from reference import (  # noqa: E402
     COMMITMENT_PREFIX, FORMAT_PARTIAL_TREE, MAX_TREE_TRANSACTIONS, NULL_PREVOUT, ZERO_HASH, Entry,
     PartialTree, Proof, ProofError, build_partial_tree, fold_branch, make_proof, merkle_branch,
-    parse_block, parse_proof, parse_transaction, proof_from_json, proof_from_json_text, proof_to_json,
-    sha256d, tree_levels, verify, write_compact_size,
+    parse_block, parse_proof, parse_transaction, sha256d, tree_levels, verify, write_compact_size,
 )
 
 F2 = FORMAT_PARTIAL_TREE
@@ -166,14 +165,11 @@ invalid = []
 
 def add_valid(comment, source, proof, segwit_active):
     result = verify(proof, segwit_active)
-    json_form = proof_to_json(proof)
-    assert proof_from_json(json_form) == proof
     valid.append({
         "comment": comment,
         "block": source,
         "segwit_active": segwit_active,
         "proof": proof.hex(),
-        "json": json_form,
         "expected": {
             "block_hash": display(result.block_hash),
             "has_witness_commitment": result.has_witness_commitment,
@@ -624,161 +620,14 @@ expect_invalid("Format 2: hash count not in its shortest encoding", "mainnet 484
                True, "BAD_ENCODING")
 expect_invalid("Format 2: proof cut short in the flag bytes", "mainnet 484645", p645_f2_one[:-1], True, "TRUNCATED")
 
-# JSON form. These vectors are JSON texts, so that repeated keys and the
-# way numbers are written reach the reader as they are.
-json_equivalent = []
-json_invalid = []
-
-
-def as_text(value) -> str:
-    return value if isinstance(value, str) else json.dumps(value)
-
-
-def json_same(comment, value, proof):
-    text = as_text(value)
-    assert proof_from_json_text(text) == proof, comment
-    json_equivalent.append({"comment": comment, "text": text, "proof": proof.hex()})
-
-
-def json_bad(comment, value):
-    text = as_text(value)
-    try:
-        proof_from_json_text(text)
-    except ProofError as e:
-        assert e.code == "BAD_JSON", comment
-    else:
-        raise AssertionError(comment)
-    json_invalid.append({"comment": comment, "text": text, "error": "BAD_JSON"})
-
-
-def with_raw(obj, raw: str) -> str:
-    """The text of obj with the string "RAW" replaced by raw JSON text."""
-    text = json.dumps(obj)
-    assert text.count('"RAW"') == 1
-    return text.replace('"RAW"', raw)
-
-
-j1 = proof_to_json(p586_1)
-j2 = proof_to_json(p645_f2_one)
-json_same("Format 1 with a key the format does not define, which is ignored", dict(j1, blockhash=display(sha256d(b"x"))), p586_1)
-json_same("Format 1 with upper case hex digits",
-          dict(j1, header=j1["header"].upper(), coinbase_tx=j1["coinbase_tx"].upper(),
-               coinbase_branch=[h.upper() for h in j1["coinbase_branch"]]), p586_1)
-json_same("Format 2 with a key the format does not define and upper case flags",
-          dict(j2, height=484645, flags=j2["flags"].upper()), p645_f2_one)
-json_same("Entry with a key the format does not define, which is ignored",
-          dict(j1, entries=[dict(j1["entries"][0], note="ignored")]), p586_1)
-escaped = json.dumps(j1).replace('"header": "0', '"header": "\\u0030', 1)
-assert escaped != json.dumps(j1)
-json_same("The first hex digit of the header written as an escape sequence, \\u0030", escaped, p586_1)
-json_same("A key the format does not define with a number written with a fraction, which is ignored",
-          dict(j1, fee_rate=1.5), p586_1)
-json_same("A key the format does not define, given twice, which is ignored",
-          json.dumps(dict(j1, extra=1))[:-1] + ', "extra": 2}', p586_1)
-json_same("A key repeated inside the value of a key the format does not define, which is ignored",
-          with_raw(dict(j1, extra="RAW"), '{"a": 1, "a": 2}'), p586_1)
-
-
-def without(obj, key):
-    return {k: v for k, v in obj.items() if k != key}
-
-
-json_bad("Not an object", [j1])
-json_bad("No format", without(j1, "format"))
-json_bad("Format 3", dict(j1, format=3))
-json_bad("Format given as a string", dict(j1, format="1"))
-json_bad("Format given as true", dict(j1, format=True))
-json_bad("Header of 79 bytes", dict(j1, header=j1["header"][:-2]))
-json_bad("Coinbase transaction with an odd number of hex digits", dict(j1, coinbase_tx=j1["coinbase_tx"][:-1]))
-json_bad("Coinbase transaction with a character that is not a hex digit", dict(j1, coinbase_tx="zz" + j1["coinbase_tx"][2:]))
-json_bad("Coinbase branch hash of 31 bytes", dict(j1, coinbase_branch=[j1["coinbase_branch"][0][:-2]] + j1["coinbase_branch"][1:]))
-json_bad("Coinbase branch that is not a list", dict(j1, coinbase_branch=j1["coinbase_branch"][0]))
-json_bad("Coinbase branch of 33 hashes, with no entries",
-         dict(j1, coinbase_branch=[display(sha256d(b"hash %d" % i)) for i in range(33)], entries=[]))
-json_bad("Format 1 without entries", without(j1, "entries"))
-json_bad("Format 1 entry that is not an object", dict(j1, entries=["00"]))
-json_bad("Negative position", dict(j1, entries=[dict(j1["entries"][0], pos=-1)]))
-json_bad("Position that is not an integer", dict(j1, entries=[dict(j1["entries"][0], pos=1.5)]))
-json_bad("Position given as a string", dict(j1, entries=[dict(j1["entries"][0], pos="1")]))
-json_bad("Position of 2 to the power of 32", dict(j1, entries=[dict(j1["entries"][0], pos=1 << 32)]))
-json_bad("Entry without a wtxid", dict(j1, entries=[without(j1["entries"][0], "wtxid")]))
-json_bad("Entry branch shorter than the coinbase branch",
-         dict(j1, entries=[dict(j1["entries"][0], branch=j1["entries"][0]["branch"][:-1])]))
-json_bad("Format 2 without hashes", without(j2, "hashes"))
-json_bad("Format 2 without a transaction count", without(j2, "tx_count"))
-json_bad("Format 2 with a negative transaction count", dict(j2, tx_count=-1))
-json_bad("Format 2 without flags", without(j2, "flags"))
-json_bad("Format 2 flags with an odd number of hex digits", dict(j2, flags=j2["flags"][:-1]))
-json_bad("Position written as 1.0", with_raw(dict(j1, entries=[dict(j1["entries"][0], pos="RAW")]), "1.0"))
-json_bad("Position written as -0", with_raw(dict(j1, entries=[dict(j1["entries"][0], pos="RAW")]), "-0"))
-assert j2["tx_count"] == 29
-json_bad("Transaction count written with an exponent, as 2.9e1", with_raw(dict(j2, tx_count="RAW"), "2.9e1"))
-
-# Repeated keys. With format given twice and the keys of both formats, a
-# reader that keeps the first value and one that keeps the last would read
-# two different valid proofs.
-both = dict(proof_to_json(p586_f2), entries=j1["entries"])
-assert proof_from_json(both) == p586_f2 and proof_from_json(dict(both, format=1)) == p586_1
-both_text = json.dumps(both)
-assert both_text.startswith('{"format": 2,') and both_text.endswith("}")
-json_bad("The key format twice, as 2 and then as 1, with the keys of both formats; either value alone gives a valid proof",
-         both_text[:-1] + ', "format": 1}')
-json_bad("The key format twice, as 2 and then as 1 written with an escape sequence, \\u0066ormat, "
-         "with the keys of both formats",
-         both_text[:-1] + ', "\\u0066ormat": 1}')
-dup_pos = json.dumps(j1).replace('"pos": 1,', '"pos": 1, "pos": 1,')
-assert dup_pos.count('"pos": 1,') == 2
-json_bad("The key pos twice in an entry, with the same value", dup_pos)
-json_bad("NaN, which is not JSON, as the value of a key the format does not define",
-         with_raw(dict(j1, extra="RAW"), "NaN"))
-
-
-def shifted_coinbase(proof: bytes):
-    """The JSON form of a format 2 proof with the end of coinbase_tx moved
-    into coinbase_branch, so that the fields still serialize to the bytes
-    of the proof."""
-    p = parse_proof(proof)
-    coinbase, depth = p.coinbase_tx, len(p.coinbase_branch)
-    for cut in range(len(coinbase) - 32, 0, -32):
-        new_depth = coinbase[cut]
-        if new_depth != depth + (len(coinbase) - cut) // 32 or new_depth > 32:
-            continue
-        rest = coinbase[cut + 1:] + bytes([depth]) + b"".join(p.coinbase_branch)
-        assert len(rest) == 32 * new_depth
-        tail = proof[81 + len(coinbase) + 1 + 32 * depth:]
-        assert bytes([p.format]) + p.header + coinbase[:cut] + bytes([new_depth]) + rest + tail == proof
-        obj = dict(proof_to_json(proof), coinbase_tx=coinbase[:cut].hex(),
-                   coinbase_branch=[display(rest[i:i + 32]) for i in range(0, len(rest), 32)])
-        return obj, len(coinbase) - cut
-    raise AssertionError("the proof does not allow the shift")
-
-
-# The coinbase transaction ends with its witness reserved value and its lock
-# time, so byte 4 of the reserved value is the byte 32 positions before the
-# end. Setting it to the depth plus one lets 32 bytes move.
-SHIFT_RESERVED = bytes([0, 0, 0, 0, 4]) + bytes(27)
-s_shift = synthetic_block(MIXED, lambda root: [commitment_script(root, SHIFT_RESERVED)], [SHIFT_RESERVED])
-p_shift = make_proof(s_shift, [1, 3], True, F2)
-assert len(parse_proof(p_shift).coinbase_branch) == 3
-verify(p_shift, True)
-shifted, moved = shifted_coinbase(p_shift)
-json_bad(f"coinbase_tx without its last {moved} bytes, which are moved into coinbase_branch, so that the fields "
-         "serialize to a format 2 proof that verifies with segwit active", shifted)
-json_bad("Format 2 flags given as a list of numbers", dict(j2, flags=list(bytes.fromhex(j2["flags"]))))
-json_bad("Format 2 with a transaction count of 2 to the power of 32", dict(j2, tx_count=1 << 32))
-json_bad("Coinbase transaction with spaces between the hex digits",
-         dict(j1, coinbase_tx=j1["coinbase_tx"][:2] + " " + j1["coinbase_tx"][2:] + " "))
-
 
 def write(name, vectors):
     path = os.path.join(HERE, "test_vectors", name)
     with open(path, "w") as f:
         json.dump(vectors, f, indent=2)
         f.write("\n")
-    count = len(vectors) if isinstance(vectors, list) else sum(len(v) for v in vectors.values())
-    print(f"{name}: {count} vectors, {os.path.getsize(path)} bytes")
+    print(f"{name}: {len(vectors)} vectors, {os.path.getsize(path)} bytes")
 
 
 write("valid.json", valid)
 write("invalid.json", invalid)
-write("json.json", {"equivalent": json_equivalent, "invalid": json_invalid})
