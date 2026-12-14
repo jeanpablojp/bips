@@ -193,6 +193,10 @@ This document requires the refusal, because signers that saw the dropped value w
 
 ==Backwards Compatibility==
 
+This document adds new fields to the existing PSBT format.
+Software that follows [[bip-0174.mediawiki|BIP 174]] and does not know these fields ignores them and passes them through.
+A combiner that does not know them may keep either of two conflicting values, and the session can then fail at the finalizer, which verifies the signature before adding it.
+
 ==Reference Implementation==
 
 ==Copyright==
