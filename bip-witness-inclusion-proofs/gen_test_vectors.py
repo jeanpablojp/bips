@@ -37,7 +37,8 @@ BLOCKS_DIR = sys.argv[1]
 from reference import (  # noqa: E402
     COMMITMENT_PREFIX, FORMAT_PARTIAL_TREE, MAX_TREE_TRANSACTIONS, NULL_PREVOUT, ZERO_HASH, Entry,
     Proof, ProofError, build_partial_tree, fold_branch, make_proof, merkle_branch, parse_block,
-    parse_proof, parse_transaction, sha256d, tree_levels, verify, witness_commitment, write_compact_size,
+    parse_proof, parse_transaction, serialize_partial_tree, sha256d, tree_levels, verify, witness_commitment,
+    write_compact_size,
 )
 
 F2 = FORMAT_PARTIAL_TREE
@@ -146,7 +147,7 @@ def made_up_partial_tree(tx_count: int, position: int) -> bytes:
                             [[reserved]])
     tleaves = [parse_transaction(coinbase).txid] + [sha256d(b"made-up txid %d" % i) for i in range(1, tx_count)]
     header = header_for(tree_levels(tleaves)[-1][0])
-    return Proof(header, coinbase, format=F2, txid_tree=build_partial_tree(tleaves, [0]),
+    return Proof(header, coinbase, merkle_branch(tleaves, 0), format=F2,
                  wtxid_tree=build_partial_tree(wleaves, [position])).serialize()
 
 
@@ -560,59 +561,71 @@ def with_trees(proof: bytes, txid_tree=None, wtxid_tree=None, prove_coinbase=Non
 
 
 def by_commitment_output(block: bytes, positions) -> bytes:
-    """A format 2 proof that picks the trees from the commitment output alone,
+    """A format 2 proof that picks the layout from the commitment output alone,
     without asking whether segwit is active, as Bitcoin Knots does."""
     header, txs = parse_block(block)
     txids = [tx.txid for tx in txs]
     if witness_commitment(txs[0]) is None:
         return Proof(header, txs[0].raw, format=F2, txid_tree=build_partial_tree(txids, [0] + positions)).serialize()
     wleaves = [ZERO_HASH] + [tx.wtxid for tx in txs[1:]]
-    return Proof(header, txs[0].raw, format=F2, txid_tree=build_partial_tree(txids, [0]),
+    return Proof(header, txs[0].raw, merkle_branch(txids, 0), format=F2,
                  wtxid_tree=build_partial_tree(wleaves, positions)).serialize()
+
+
+def knots_layout(block: bytes, positions) -> bytes:
+    """The bytes Bitcoin Knots 29.1 writes for a block with a witness
+    commitment: version -2, a transaction tree that matches only the coinbase
+    transaction, the coinbase transaction and the witness tree."""
+    header, txs = parse_block(block)
+    wleaves = [ZERO_HASH] + [tx.wtxid for tx in txs[1:]]
+    return (struct.pack("<i", -2) + header + serialize_partial_tree(build_partial_tree([tx.txid for tx in txs], [0]))
+            + txs[0].raw + serialize_partial_tree(build_partial_tree(wleaves, positions)))
+
+
+def coinbase_branch_change(proof: bytes, change) -> bytes:
+    p = copy.deepcopy(parse_proof(proof))
+    change(p.coinbase_branch)
+    return p.serialize()
 
 
 txs823 = parse_block(b481823)[1]
 txids586 = [tx.txid for tx in txs586]
 txids645 = [tx.txid for tx in txs645]
-txids976 = [tx.txid for tx in txs976]
 wleaves645 = [ZERO_HASH] + [tx.wtxid for tx in txs645[1:]]
 wleaves976 = [ZERO_HASH] + [tx.wtxid for tx in txs976[1:]]
 header645 = b484645[:80]
 p586_f2 = make_proof(b586, [1, 2], False, F2)
 
-expect_invalid("Format 2: version -3", "mainnet 586", struct.pack("<i", -3) + p586_f2[4:], False, "BAD_FORMAT")
+expect_invalid("Format 2: version -2, the layout Bitcoin Knots 29.1 writes for a block with a witness commitment",
+               "mainnet 484645", knots_layout(b484645, [segwit_pos]), True, "BAD_FORMAT")
+expect_invalid("Format 2: version -4", "mainnet 586", struct.pack("<i", -4) + p586_f2[4:], False, "BAD_FORMAT")
 expect_invalid("Format 2: the byte that says whether the coinbase transaction is proven is 2", "mainnet 586",
                p586_f2[:-1] + b"\x02", False, "BAD_PROVE_COINBASE")
 expect_invalid("Format 2: one byte after the end", "mainnet 586", p586_f2 + b"\x00", False, "TRAILING_DATA")
-expect_invalid("Format 2: version -2 for the last block before activation, whose coinbase transaction has a "
-               "commitment output; a prover that picks the trees from the commitment output builds this",
+expect_invalid("Format 2: version -3 for the last block before activation, whose coinbase transaction has a "
+               "commitment output; a prover that picks the layout from the commitment output builds this",
                "mainnet 481823", by_commitment_output(b481823, spread823), False, "VERSION_MISMATCH")
-expect_invalid("Format 2: version -2 for a block without a commitment, with a transaction matched in the "
-               "transaction tree besides the coinbase transaction", "mainnet 586",
-               Proof(b586[:80], txs586[0].raw, format=F2, txid_tree=build_partial_tree(txids586, [0, 1]),
+expect_invalid("Format 2: version -3 for a block without a commitment", "mainnet 586",
+               Proof(b586[:80], txs586[0].raw, merkle_branch(txids586, 0), format=F2,
                      wtxid_tree=build_partial_tree(txids586, [1])).serialize(), False, "VERSION_MISMATCH")
 expect_invalid("Format 2: version -1 for a block with a witness commitment", "mainnet 484645",
                Proof(header645, txs645[0].raw, format=F2,
                      txid_tree=build_partial_tree(txids645, [0, segwit_pos])).serialize(), True, "VERSION_MISMATCH")
 
 # The transaction tree.
-expect_invalid("Format 2: transaction count of zero in a block whose only transaction is the coinbase transaction",
-               "mainnet 481828", txid_tree_change(p828_f2, lambda t: setattr(t, "tx_count", 0)), True,
-               "BAD_TX_COUNT")
+expect_invalid("Format 2: transaction count of zero in the transaction tree", "mainnet 586",
+               txid_tree_change(p586_f2, lambda t: setattr(t, "tx_count", 0)), False, "BAD_TX_COUNT")
 expect_invalid("Format 2: 16,667 made-up leaves, one more than allowed", "synthetic",
                made_up_partial_tree(MAX_TREE_TRANSACTIONS + 1, MAX_TREE_TRANSACTIONS), True, "BAD_TX_COUNT")
-expect_invalid("Format 2: more hashes than transactions, in the transaction tree", "mainnet 481828",
-               txid_tree_change(p828_f2, lambda t: t.hashes.append(sha256d(b"extra"))), True, "BAD_PARTIAL_TREE")
+expect_invalid("Format 2: more hashes than transactions, in the transaction tree", "mainnet 586",
+               txid_tree_change(p586_f2, lambda t: t.hashes.append(sha256d(b"extra"))), False, "BAD_PARTIAL_TREE")
 expect_invalid("Format 2: transaction count of 4 for a three-transaction block, with the third leaf repeated",
                "mainnet 586", with_trees(p586_f2, txid_tree=build_partial_tree(txids586 + [txids586[2]], [0, 3])),
                False, "DUPLICATE_SIBLING")
 expect_invalid("Format 2: the last hash of the transaction tree altered", "mainnet 481823",
                txid_tree_change(p823_f2, lambda t: t.hashes.__setitem__(-1, flip(t.hashes[-1]))), False,
                "MERKLE_ROOT_MISMATCH")
-expect_invalid("Format 2: a hash of the transaction tree other than the leaf of the coinbase transaction altered, "
-               "with version -2", "mainnet 484645",
-               txid_tree_change(p645_f2_one, lambda t: t.hashes.__setitem__(1, flip(t.hashes[1]))), True,
-               "MERKLE_ROOT_MISMATCH")
+
 expect_invalid("Format 2: the coinbase transaction is not matched in the transaction tree", "mainnet 586",
                with_trees(p586_f2, txid_tree=build_partial_tree(txids586, [1, 2])), False, "COINBASE_NOT_IN_BLOCK")
 
@@ -623,28 +636,32 @@ def other_coinbase(p):
 
 expect_invalid("Format 2: coinbase_tx is the coinbase transaction of another block", "mainnet 586",
                mutate(p586_f2, other_coinbase), False, "COINBASE_NOT_IN_BLOCK")
-level1_txids645 = tree_levels(txids645)[1]
+
+# The coinbase branch.
+expect_invalid("Format 2: a hash of the coinbase branch altered", "mainnet 484645",
+               coinbase_branch_change(p645_f2_one, lambda b: b.__setitem__(1, flip(b[1]))), True,
+               "COINBASE_NOT_IN_BLOCK")
+expect_invalid("Format 2: one hash after the coinbase branch", "mainnet 484645", p645_f2_one + sha256d(b"extra"),
+               True, "TRAILING_DATA")
 level1_wleaves645 = tree_levels(wleaves645)[1]
-assert len(level1_txids645) == 15 and len(txs645) == 29
-expect_invalid("Format 2: both trees built one level up, from the inner nodes, with a transaction count of 15 for a "
-               "29-transaction block; leaf 0 is then an inner node and not the txid of the coinbase transaction",
-               "mainnet 484645",
-               with_trees(p645_f2_one, txid_tree=build_partial_tree(level1_txids645, [0]),
-                          wtxid_tree=build_partial_tree(level1_wleaves645, [segwit_pos // 2])),
+assert len(level1_wleaves645) == 15 and len(txs645) == 29
+expect_invalid("Format 2: the witness tree built one level up, from the inner nodes, with a transaction count of 15 "
+               "for a 29-transaction block, and the four hashes that count calls for in the coinbase branch; the "
+               "branch doesn't reach the Merkle root", "mainnet 484645",
+               Proof(header645, txs645[0].raw, merkle_branch(txids645, 0)[1:], format=F2,
+                     wtxid_tree=build_partial_tree(level1_wleaves645, [segwit_pos // 2])).serialize(),
                True, "COINBASE_NOT_IN_BLOCK")
-expect_invalid("Format 2: a transaction matched in the transaction tree besides the coinbase transaction, in a block "
-               "with a witness commitment", "mainnet 484645",
-               with_trees(p645_f2_one, txid_tree=build_partial_tree(txids645, [0, segwit_pos])), True, "EXTRA_MATCH")
 
 # The witness tree.
-expect_invalid("Format 2: the witness tree alone built one level up, from the inner nodes, with a transaction count "
-               "of 15 while the transaction tree has 29", "mainnet 484645",
-               with_trees(p645_f2_one, wtxid_tree=build_partial_tree(level1_wleaves645, [segwit_pos // 2])),
-               True, "TX_COUNT_MISMATCH")
-expect_invalid("Format 2: the witness tree with a transaction count of 32 for a 29-transaction block, the same "
-               "height as the transaction tree", "mainnet 484645",
-               wtxid_tree_change(make_proof(b484645, [1], True, F2), lambda t: setattr(t, "tx_count", 32)), True,
-               "TX_COUNT_MISMATCH")
+expect_invalid("Format 2: transaction count of zero in the witness tree of a block whose only transaction is the "
+               "coinbase transaction", "mainnet 481828",
+               wtxid_tree_change(p828_f2, lambda t: setattr(t, "tx_count", 0)), True, "BAD_TX_COUNT")
+# The transaction count isn't proven. Here it only changes subtrees the proof
+# doesn't descend into, so the proof is valid and proves the same.
+honest645_one = make_proof(b484645, [1], True, F2)
+assert add_valid("Format 2: transaction count of 32 for a 29-transaction block, which isn't proven",
+                 "mainnet 484645", wtxid_tree_change(honest645_one, lambda t: setattr(t, "tx_count", 32)),
+                 True) == verify(honest645_one, True)
 expect_invalid("Format 2: more hashes than transactions, in the witness tree", "mainnet 481828",
                wtxid_tree_change(p828_f2, lambda t: t.hashes.append(sha256d(b"extra"))), True, "BAD_PARTIAL_TREE")
 expect_invalid("Format 2: fewer flag bits than hashes", "signet 331464",
@@ -671,9 +688,8 @@ def set_padding_bit(t):
 assert add_valid("Format 2: a padding bit of the last flag byte is set, which verification doesn't read",
                  "mainnet 484645", wtxid_tree_change(p645_f2_one, set_padding_bit), True) == verify(p645_f2_one, True)
 expect_invalid("Format 2: transaction count of 7072 for a 7064-transaction block, with the last eight leaves "
-               "repeated in both trees", "mainnet 976497",
+               "repeated in the witness tree", "mainnet 976497",
                with_trees(make_proof(b976497, [last976], True, F2),
-                          txid_tree=build_partial_tree(txids976 + txids976[7056:7064], [0]),
                           wtxid_tree=build_partial_tree(wleaves976 + wleaves976[7056:7064], [7071])),
                True, "DUPLICATE_SIBLING")
 expect_invalid("Format 2: no transaction matched in the witness tree", "mainnet 484645",
@@ -698,12 +714,13 @@ expect_invalid("Format 2: coinbase serialized without its witness, with version 
                      txid_tree=build_partial_tree(txids645, [0, segwit_pos])).serialize(), True, "BAD_RESERVED_VALUE")
 expect_invalid("Format 2: proof for a block after activation, checked as if segwit were not active",
                "mainnet 484645", p645_f2, False, "UNEXPECTED_WITNESS")
-count_at = 4 + 80 + 4
-assert p645_f2_one[count_at] == len(parse_proof(p645_f2_one).txid_tree.hashes)
-expect_invalid("Format 2: hash count of the transaction tree not in its shortest encoding", "mainnet 484645",
+count_at = 4 + 80 + len(parse_proof(p645_f2_one).coinbase_tx) + 4
+assert p645_f2_one[count_at] == len(parse_proof(p645_f2_one).wtxid_tree.hashes)
+expect_invalid("Format 2: hash count of the witness tree not in its shortest encoding", "mainnet 484645",
                p645_f2_one[:count_at] + b"\xfd" + bytes([p645_f2_one[count_at], 0]) + p645_f2_one[count_at + 1:],
                True, "BAD_ENCODING")
-expect_invalid("Format 2: proof cut short in the flag bytes", "mainnet 484645", p645_f2_one[:-1], True, "TRUNCATED")
+expect_invalid("Format 2: proof cut short in the coinbase branch", "mainnet 484645", p645_f2_one[:-1], True,
+               "TRUNCATED")
 
 
 def write(name, vectors):
