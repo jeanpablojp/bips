@@ -7,6 +7,8 @@
   Type: Specification
   Assigned: ?
   License: BSD-2-Clause
+  Discussion: 2026-12-15: https://groups.google.com/g/bitcoindev/c/oNNtHhP3X58
+              2026-12-15: https://delvingbitcoin.org/t/bip-draft-psbt-fields-for-bip-445-frost-signing/3720
   Requires: 32, 174, 370, 371, 445
 </pre>
 
