@@ -359,8 +359,10 @@ Whether the transactions are proven in the witness tree depends on whether the b
 Miners started adding the commitment output months before segwit activated.
 In a sample of every 900th mainnet block from height 436,000 to 481,000, 12 of 51 coinbase transactions have it.
 In every third block from height 481,700 to 481,823, all 42 do.
-None of them has a witness, since witness data wasn't valid yet, and transactions in those blocks can only be proven in the transaction tree.
-A verifier that picks the tree from the commitment output can't verify the transactions in these blocks.
+None of them has a witness, since witness data wasn't valid yet.
+Nodes only check the commitment from activation on, so before that it holds whatever the miner wrote, and transactions in those blocks can only be proven in the transaction tree.
+In block 481823 it does match the witness tree with a reserved value of 32 zero bytes, but no rule required that.
+A verifier that picks the tree from the commitment output rejects these transactions if it requires the reserved value, and otherwise trusts a commitment no node checked.
 
 A verifier can't tell these blocks from later ones by looking for a witness in the coinbase transaction of the proof.
 A prover could take a block from after activation and drop the witness of the coinbase transaction, which doesn't change its txid.
@@ -403,6 +405,7 @@ The verifier needs the Merkle root for step 3, and it can hash the header to fin
 
 The table compares this document with the formats in use or proposed in November 2026.
 The verification rules apply to each of them, with the coinbase transaction and its branch fetched separately where a format leaves them out.
+The Bitcoin Core draft and the Electrum protocol draft pick the tree from the commitment output, so in the blocks before activation that have one, they give the witness branch, and a verifier has to fetch the transaction branch separately too.
 
 | | This document | Bitcoin Knots 29[^knots] | Bitcoin Core draft[^core-draft] | Electrum protocol draft[^electrum] | electrs pull request[^electrs] |
 |---|---|---|---|---|---|
