@@ -623,11 +623,12 @@ def updater_select_signers(psbt: PSBT, index: int, thresh_pk: bytes, ids: List[i
 
 def updater_select_other_signers(earlier: PSBT, index: int, thresh_pk: bytes, ids: List[int], threshold: int,
                                  chain_code: Optional[bytes] = None) -> PSBT:
-    """A new PSBT for the same transaction, with another selection of signers.
+    """A new PSBT for the same transaction, with another selection of signers for one input.
 
-    It gets the public nonces of the participants that have not added a partial
-    signature. It gets no partial signature of the earlier PSBT, and no public
-    nonce of a participant that has added one.
+    That input gets the public nonces of the participants that have not added a
+    partial signature to it. It gets no partial signature of the earlier PSBT,
+    and no public nonce of a participant that has added one. The other inputs
+    are as in the earlier PSBT.
     """
     new = earlier.copy()
     inp, old = new.inputs[index], earlier.inputs[index]

@@ -102,8 +102,8 @@ The updater may add a <tt>PSBT_GLOBAL_XPUB</tt> field with an extended public ke
 
 The updater selects the signers by adding a <tt>PSBT_IN_FROST_SIGNERS</tt> field.
 
-To select other signers, the updater starts from a new PSBT for the same transaction and adds a <tt>PSBT_IN_FROST_SIGNERS</tt> field with the new selection.
-The updater must not add to the new PSBT any <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field of the earlier PSBT, nor the <tt>PSBT_IN_FROST_PUB_NONCE</tt> field of a participant that has added a partial signature.
+To select other signers for an input, the updater starts from a new PSBT for the same transaction and adds a <tt>PSBT_IN_FROST_SIGNERS</tt> field with the new selection.
+The updater must not add to that input any <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field of the earlier PSBT, nor the <tt>PSBT_IN_FROST_PUB_NONCE</tt> field of a participant that has added a partial signature to that input.
 
 Updaters should add <tt>PSBT_OUT_TAP_INTERNAL_KEY</tt> and <tt>PSBT_OUT_TAP_BIP32_DERIVATION</tt> to outputs in the same way, to aid in change detection.
 
