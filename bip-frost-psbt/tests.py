@@ -1005,6 +1005,7 @@ def test_vectors_roles():
             signer, mine = signers[step["identifier"]], from_b64(case[step["from"]])
             added = signer.add_nonce(mine, 0, bytes.fromhex(step["nonces"][0]["rand"]) if step["nonces"] else None)
             assert added == bool(step["nonces"]) and b64(mine) == step["psbt"], case["comment"]
+            assert [n["index"] for n in step["nonces"]] == [0] * added
             if added:
                 pubnonce = bytes.fromhex(step["nonces"][0]["pubnonce"])
                 assert bytes(signer.secnonces[pubnonce]).hex() == step["nonces"][0]["secnonce"]
@@ -1014,6 +1015,9 @@ def test_vectors_roles():
         for step in case["round_two"]:
             signer, mine = signers[step["identifier"]], from_b64(case["psbts"][step["from"]])
             assert signer.sign(mine, 0) == bool(step["partial_sigs"]) == (signer.identifier in case["identifiers"]) and b64(mine) == step["psbt"]
+            mine_sigs = [v.hex() for k, v in mine.inputs[0].items()
+                         if k[0] == ref.PSBT_IN_FROST_PARTIAL_SIG and int.from_bytes(k[1:5], "big") == signer.identifier]
+            assert [(p["index"], p["partial_sig"]) for p in step["partial_sigs"]] == [(0, sig) for sig in mine_sigs]
             assert not signer.sign(from_b64(case["psbts"][step["from"]]), 0), "a secret nonce signs once"
             copies.append(mine)
         combined = both_orders(copies)

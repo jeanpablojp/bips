@@ -27,7 +27,8 @@ FILE = Path(__file__).resolve().parent / "vectors.json"
 SIGNERS, PUB_NONCE, PARTIAL_SIG = (bytes([n]) for n in ref.FROST_TYPES)
 
 ABOUT = [
-    "Test vectors for the PSBT fields of BIP 445 FROST signing. Written by gen_vectors.py.",
+    "Test vectors for the PSBT fields of BIP 445 FROST signing. Written by gen_vectors.py, with the reference code of BIP 445 at "
+    "version 0.14.0.",
     "Every PSBT is in base64. Every other byte string is in hex. Two serializations of one PSBT can differ in the order of the "
     "pairs of a map, so PSBTs are to be compared as maps. In this file every map has its keys in ascending order.",
     "groups: the key material, taken from sign_verify_vectors.json of BIP 445, and the chain code used where a key is derived.",
@@ -43,8 +44,8 @@ ABOUT = [
     "nothing returns that PSBT as it is, and so does a signer of round_two that is given its PSBT a second time. The finalizer "
     "holds no key material.",
     "Where the copies of round_two differ in PSBT_GLOBAL_TX_MODIFIABLE, partial_sigs has a modifiable flag set only if every copy "
-    "has it set, and the Has SIGHASH_SINGLE flag set if any copy has it set. That is how Bitcoin Core combines PSBTs. Neither "
-    "BIP 370 nor the BIP of these vectors says how a combiner merges these flags.",
+    "has it set, and the Has SIGHASH_SINGLE flag set if any copy has it set. That is how Bitcoin Core combines PSBTs. BIP 174 "
+    "lets a combiner keep either value, and neither BIP 370 nor the BIP of these vectors has another rule for it.",
     "The secret nonces are given, so that round two can be repeated. rand is what took the place of the random bytes of "
     "NonceGen, which got the secret share, the identifier, the public share, the x-only Taproot output key and the message.",
     "other_signers: an updater selects the signers in identifiers, from the PSBT in earlier to the PSBT in new. secnonces has the "
@@ -237,7 +238,7 @@ def sessions():
                 "code.", "2of3", [1, 2], path=(0, 7)),
         session(4, "3of5, whose threshold public key has odd y. The output key is derived along 1/3. PSBT version 2.",
                 "3of5", [0, 2, 4], form="output", path=(1, 3), version=2),
-        session(5, "2of3, the output commits to a script tree, and the transaction has a second output that pays to a key of "
+        session(5, "2of3, the output that is spent commits to a script tree, and the transaction has a second output that pays to a key of "
                 "the group, with its output fields.", "2of3", [0, 1], tree=True, change=True),
         session(6, "3of5, four signers, SIGHASH_SINGLE|SIGHASH_ANYONECANPAY, PSBT version 2 with PSBT_GLOBAL_TX_MODIFIABLE at "
                 "0x03, which a signer that adds a partial signature sets to 0x05.", "3of5", [0, 1, 3, 4], version=2, hash_type=0x83,
