@@ -367,6 +367,27 @@ def test_other_signers():
     assert ref.finalizer_add_signature(second, 0, g.thresh_pk)
 
 
+def test_other_signers_of_one_input():
+    """Two inputs and other signers for the first one only: the second input stays as it was and both get a signature."""
+    g = Group("2of3")
+    for version in (0, 2):
+        a, b, c = (g.signer(i, derives=False) for i in range(3))
+        first = both_orders(round_one(build(version, g, n_inputs=2), [a, b, c]))
+        for index in (0, 1):
+            ref.updater_select_signers(first, index, g.thresh_pk, [0, 1], g.t)
+        first = round_two(first, [a])[0]
+        second = ref.updater_select_other_signers(first, 0, g.thresh_pk, [0, 2], g.t)
+        tk = tweaked_pk(first, g)
+        assert ref.pub_nonce_key(0, tk) not in second.inputs[0] and ref.partial_sig_key(0, tk) not in second.inputs[0]
+        assert second.inputs[1] == first.inputs[1]
+        raises(lambda: ref.combine([first, second]), "same key and different values")
+        # A adds a nonce to the first input only, and B signs the second input next to the partial signature A left there.
+        second = both_orders(round_one(second, [a, b, c], tag="again"))
+        assert second.inputs[1] == first.inputs[1]
+        second = both_orders(round_two(second, [a, b, c]))
+        assert all(ref.finalizer_add_signature(second, index, g.thresh_pk) for index in (0, 1))
+
+
 def test_signer_refuses():
     g = Group("2of3")
     a, b, c = (g.signer(i, derives=False) for i in range(3))
