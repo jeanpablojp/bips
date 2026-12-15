@@ -12,6 +12,9 @@
 
 ==Abstract==
 
+This document proposes additional fields for [[bip-0174.mediawiki|BIP 174]] PSBTv0 and [[bip-0370.mediawiki|BIP 370]] PSBTv2 that allow for [[bip-0445.md|BIP 445]] FROST signing data to be included in a PSBT of any version.
+These will be fields for the selection of signers, the public nonces and the partial signatures produced with FROST.
+
 ==Motivation==
 
 [[bip-0445.md|BIP 445]] specifies the FROST signing protocol for [[bip-0340.mediawiki|BIP 340]] signatures and says nothing about PSBTs.
