@@ -161,7 +161,7 @@ A signer that adds the last partial signature may aggregate and add the signatur
 
 ==Rationale==
 
-BIP 445 has the coordinator select the set of signers, possibly after collecting public nonces from more participants than will sign, and <tt>PSBT_IN_FROST_SIGNERS</tt> carries that selection.
+[[bip-0445.md|BIP 445]] has the coordinator select the set of signers, possibly after collecting public nonces from more participants than will sign, and <tt>PSBT_IN_FROST_SIGNERS</tt> carries that selection.
 If the set were read from the public nonces in the PSBT, as [https://github.com/btclib-org/btclib-wallet/blob/ca35b2a1c4744f1ff20a508b4689ca4fafb89f6f/src/btclib_wallet/psbt/frost.py btclib-wallet] reads it, every participant that added a public nonce would be a signer.
 
 [[bip-0373.mediawiki|BIP 373]] has a field for the participant public keys.

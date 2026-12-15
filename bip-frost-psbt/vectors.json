@@ -1,13 +1,13 @@
 {
   "about": [
-    "Test vectors for the PSBT fields of BIP 445 FROST signing. Written by gen_vectors.py.",
+    "Test vectors for the PSBT fields of BIP 445 FROST signing. Written by gen_vectors.py, with the reference code of BIP 445 at version 0.14.0.",
     "Every PSBT is in base64. Every other byte string is in hex. Two serializations of one PSBT can differ in the order of the pairs of a map, so PSBTs are to be compared as maps. In this file every map has its keys in ascending order.",
     "groups: the key material, taken from sign_verify_vectors.json of BIP 445, and the chain code used where a key is derived.",
     "fields: PSBTs with one of the three fields. The valid ones parse. The invalid ones are invalid PSBTs, for the reason given.",
     "sessions: complete signing sessions. identifiers has the signers that the updater selects. psbts has the PSBT after each step: updated, nonces (the copies of round_one combined), selected, partial_sigs (the copies of round_two combined), signed (with PSBT_IN_TAP_KEY_SIG) and finalized. The updater selects before round one where round_one starts from selected, and after it otherwise.",
     "inputs has the tweaks, the tweaked threshold public key and the message of each input, or null for an input that the group does not sign. signatures has the value of PSBT_IN_TAP_KEY_SIG of each input, and transaction is the transaction extracted from finalized.",
     "In round_one and round_two each entry is one signer working on its own copy of the PSBT named in from. A signer that adds nothing returns that PSBT as it is, and so does a signer of round_two that is given its PSBT a second time. The finalizer holds no key material.",
-    "Where the copies of round_two differ in PSBT_GLOBAL_TX_MODIFIABLE, partial_sigs has a modifiable flag set only if every copy has it set, and the Has SIGHASH_SINGLE flag set if any copy has it set. That is how Bitcoin Core combines PSBTs. Neither BIP 370 nor the BIP of these vectors says how a combiner merges these flags.",
+    "Where the copies of round_two differ in PSBT_GLOBAL_TX_MODIFIABLE, partial_sigs has a modifiable flag set only if every copy has it set, and the Has SIGHASH_SINGLE flag set if any copy has it set. That is how Bitcoin Core combines PSBTs. BIP 174 lets a combiner keep either value, and neither BIP 370 nor the BIP of these vectors has another rule for it.",
     "The secret nonces are given, so that round two can be repeated. rand is what took the place of the random bytes of NonceGen, which got the secret share, the identifier, the public share, the x-only Taproot output key and the message.",
     "other_signers: an updater selects the signers in identifiers, from the PSBT in earlier to the PSBT in new. secnonces has the secret nonces that the participants still hold at that point. The session then goes on from new as the sessions above do, with round_one, round_two, psbts, signatures and transaction.",
     "signer: the signer of identifier, with the chain code in chain_code or none, and with the secret nonces listed, which it has not used, is given the PSBT. expected is unchanged when it adds no public nonce and no partial signature, and fails when it fails. Either way the PSBT stays as it is and no secret nonce is used.",
@@ -674,7 +674,7 @@
       "transaction": "020000000001010d1da0a88fffff8a10e9c5a6ccf76af0b266475868e4972216c47b7cc61781900000000000fdffffff01905f010000000000160014000102030405060708090a0b0c0d0e0f1011121301403425edfd6a87c741eb71a64f20d61f53b537a4600878e4faaab80371cfd35800767b5f8bbdfbc5b93faaab89a2915addb71d965cde49418758d46f14e0f82b7100000000"
     },
     {
-      "comment": "2of3, the output commits to a script tree, and the transaction has a second output that pays to a key of the group, with its output fields.",
+      "comment": "2of3, the output that is spent commits to a script tree, and the transaction has a second output that pays to a key of the group, with its output fields.",
       "group": "2of3",
       "identifiers": [
         0,
