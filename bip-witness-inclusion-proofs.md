@@ -9,7 +9,7 @@
   License: BSD-2-Clause
   Discussion: 2025-10-30: https://github.com/bitcoin/bitcoin/pull/32844#pullrequestreview-3400680165
               2026-11-22: https://groups.google.com/g/bitcoindev/c/TRghxgpNc94
-  Requires: 141, 144
+  Requires: 37, 141, 144
 ```
 
 ## Abstract
@@ -189,25 +189,14 @@ A partial Merkle tree is serialized as in the `merkleblock` message of [BIP 37](
 | `flag_count` | 1 to 9 | The number of bytes of `flags`, as a compact size integer |
 | `flags` | `flag_count` | The flag bits of the partial tree |
 
-A compact size integer encodes a value below 253 as a single byte.
-A value up to `0xffff` is `0xfd` followed by 2 bytes, a value up to `0xffffffff` is `0xfe` followed by 4 bytes, and a larger value is `0xff` followed by 8 bytes, all in little-endian order.
+A compact size integer is the variable-length integer of the P2P protocol, which [BIP 144](bip-0144.mediawiki) calls `var_int`.
 Every compact size integer in a proof must use the shortest form for its value, including those inside `coinbase_tx`.
 
-`coinbase_tx` consists of the following parts, in this order.
-
-* The version, 4 bytes.
-* Optionally the marker `0x00` and the flag `0x01`. A zero byte after the version is the marker.
-* The number of inputs as a compact size integer. Each input is the previous output, which is a 32-byte hash and a 4-byte index, the length of the script as a compact size integer, the script, and the sequence number, 4 bytes.
-* The number of outputs as a compact size integer. Each output is the value, 8 bytes, the length of the script as a compact size integer, and the script.
-* If the marker and flag are present, one witness for each input. A witness is the number of items as a compact size integer, and for each item its length as a compact size integer and its bytes.
-* The lock time, 4 bytes.
-
-The transaction is serialized with witness data if the marker and flag are present.
+`coinbase_tx` is serialized with witness data if the marker and flag of [BIP 144](bip-0144.mediawiki) follow its version, and a zero byte after the version is the marker.
 The serialization is not valid if the marker is followed by a byte other than `0x01`, or if the marker and flag are present and no witness has an item.
 A verifier must not reject a proof because `coinbase_tx` breaks a rule for transactions that this document does not state, such as the limits on the size of the coinbase script.
 
-A format 1 proof with more than 2 to the power of `depth` entries cannot pass step 6 of the verification, and a parser may reject it before it reads the entries.
-A partial tree with more hashes than `tx_count`, or with more hashes than flag bits, cannot pass `extract`, and a parser may reject it before it computes the tree.
+Neither a format 1 proof with more than 2 to the power of `depth` entries nor a partial tree with more hashes than `tx_count` or than flag bits can pass verification, so a parser may reject them early.
 A verifier may also set a limit on the size of the proofs it accepts.
 
 ### Verification
@@ -255,7 +244,6 @@ A verifier that knows the number of transactions in the block, such as a full no
 ### Building a proof
 
 A prover builds the proof from the full block.
-It proves the transactions in the witness tree if the block has a witness commitment, as defined in step 4, and in the transaction tree otherwise.
 
 In format 1 each entry gets the branch of its transaction.
 In a block without a witness commitment the coinbase transaction is not an entry, since `coinbase_branch` already proves it.
@@ -263,11 +251,8 @@ In a block without a witness commitment the coinbase transaction is not an entry
 In format 2 the prover sets the version to -3 if the block has a witness commitment and to -1 otherwise.
 With version -1 it builds `txid_tree` from the txids, with position 0 and the positions of the transactions it proves matched, and it sets `prove_coinbase` to `0x01` if the coinbase transaction is one of them.
 With version -3 it builds `wtxid_tree` from the leaves of the witness tree, with the positions of the transactions it proves matched, and `coinbase_branch` is the branch of the coinbase txid, as in format 1.
-In either tree `tx_count` is the number of transactions in the block, and the tree is built as in [BIP 37](bip-0037.mediawiki).
-Starting at the root, it visits the nodes depth first, the left child before the right child, and appends one flag bit for each node it visits: 1 if the node is a leaf to be proven or has one below it, and 0 otherwise.
-If the bit is 0 or the node is a leaf, it appends the hash of the node to `hashes` and does not visit the children.
-Otherwise it visits the left child, and then the right child if `2 * pos + 1 < width(h - 1)`, as in `visit`.
-The bits after the last flag bit are 0.
+In either tree `tx_count` is the number of transactions in the block.
+The tree is built as in [BIP 37](bip-0037.mediawiki), in the order `visit` reads it, and the bits after the last flag bit are 0.
 A format 2 proof proves at least one transaction.
 A proof of the coinbase transaction alone is a format 1 proof without entries, or a format 2 proof that proves position 0.
 
