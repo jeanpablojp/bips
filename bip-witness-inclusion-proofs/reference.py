@@ -265,7 +265,8 @@ def extract_partial_tree(tree: PartialTree, height: int) -> Tuple[bytes, List[Tu
     """Compute the root of a partial tree of the given height and return it
     with the matched (position, leaf) pairs. Raises ProofError if the tree is
     not well formed, with the checks of BIP 37 and Bitcoin Core's
-    CPartialMerkleTree::ExtractMatches, plus zero padding bits."""
+    CPartialMerkleTree::ExtractMatches. As there, the padding bits of the
+    last flag byte are not read."""
     if len(tree.hashes) > tree.tx_count or 8 * len(tree.flags) < len(tree.hashes):
         raise ProofError("BAD_PARTIAL_TREE")
     bit_count = 8 * len(tree.flags)
@@ -307,8 +308,6 @@ def extract_partial_tree(tree: PartialTree, height: int) -> Tuple[bytes, List[Tu
     root = traverse(height, 0)
     if (bits_used + 7) // 8 != len(tree.flags) or hashes_used != len(tree.hashes):
         raise ProofError("BAD_PARTIAL_TREE")
-    if bits_used % 8 and tree.flags[-1] >> (bits_used % 8):
-        raise ProofError("NONZERO_PADDING")
     return root, matches
 
 

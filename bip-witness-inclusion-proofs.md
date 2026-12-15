@@ -110,7 +110,6 @@ matches = []
 root = visit(height, 0)
 fail unless hashes_used == len(hashes)
 fail unless len(flags) == ceil(bits_used / 8)
-fail unless flag bits bits_used to 8 * len(flags) - 1 are all 0
 return root, matches
 
 visit(h, pos):
@@ -134,7 +133,7 @@ visit(h, pos):
 ```
 
 The matches are in increasing order of position.
-These are the rules of BIP 37, with the bits after the last bit used required to be 0.
+These are the rules of BIP 37, and the bits after the last bit used are not read.
 
 ### Serialization
 
@@ -304,9 +303,10 @@ A verifier that supports both needs `extract` in addition to `fold`.
 Format 2 encodes each tree exactly as the `merkleblock` message of BIP 37 does, which is also the encoding of Bitcoin Core's `CPartialMerkleTree`.
 
 BIP 37 doesn't say what the padding bits of the last flag byte are.
-Bitcoin Core writes them as zeros and doesn't look at them when it reads a tree.
-This document requires them to be zero, as it requires compact size integers in their shortest form, so that these bits have one encoding.
-Checking them needs the number of flag bits the traversal used, which `CPartialMerkleTree` doesn't expose.
+Bitcoin Core and Bitcoin Knots write them as zeros and don't look at them when they read a tree, and this document does the same.
+These bits don't change the root or the matches.
+Requiring them to be zero wouldn't give a format 2 proof one encoding, since the transaction count already allows several, and it would reject proofs that these implementations accept.
+Checking them also needs the number of flag bits the traversal used, which `CPartialMerkleTree` doesn't expose.
 
 The transaction count isn't proven.
 The coinbase transaction fixes the height of the trees, but a `tx_count` that only changes a tree where the proof doesn't descend gives the same root.
@@ -430,7 +430,7 @@ Proofs of txids, such as those of [BIP 37](bip-0037.mediawiki) and `gettxoutproo
 ## Test Vectors
 
 The directory [test_vectors](bip-witness-inclusion-proofs/test_vectors) has two files.
-`valid.json` has 33 proofs that must be accepted, and `invalid.json` has 74 proofs that must be rejected, in both formats.
+`valid.json` has 34 proofs that must be accepted, and `invalid.json` has 73 proofs that must be rejected, in both formats.
 Each vector gives the serialized proof in hexadecimal and the value of `segwit_active` to verify it with.
 The `expected` object of a valid vector is the result of the verification: `block_hash`, `has_witness_commitment`, `coinbase_txid` and the `entries`, each with a `position` and a `wtxid`.
 The `error` field of an invalid vector names the first check that fails in the reference implementation.

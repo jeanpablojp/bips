@@ -666,8 +666,10 @@ def set_padding_bit(t):
     t.flags = t.flags[:1] + bytes([t.flags[1] | 0x80])
 
 
-expect_invalid("Format 2: a padding bit of the last flag byte is set", "mainnet 484645",
-               wtxid_tree_change(p645_f2_one, set_padding_bit), True, "NONZERO_PADDING")
+# Verification doesn't read the padding bits, so this proof is valid and proves
+# the same as the one with the bit clear.
+assert add_valid("Format 2: a padding bit of the last flag byte is set, which verification doesn't read",
+                 "mainnet 484645", wtxid_tree_change(p645_f2_one, set_padding_bit), True) == verify(p645_f2_one, True)
 expect_invalid("Format 2: transaction count of 7072 for a 7064-transaction block, with the last eight leaves "
                "repeated in both trees", "mainnet 976497",
                with_trees(make_proof(b976497, [last976], True, F2),
