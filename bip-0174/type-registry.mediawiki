@@ -195,6 +195,18 @@ This document collects the fields and types used in PSBTs of any version from al
 | <tt>PSBT_IN_SP_TWEAK = 0x20</tt>
 | [[../bip-0376.mediawiki|376]]
 |-
+| FROST Signers
+| <tt>PSBT_IN_FROST_SIGNERS = 0x24</tt>
+| [[../bip-frost-psbt.mediawiki|?]]
+|-
+| FROST Public Nonce
+| <tt>PSBT_IN_FROST_PUB_NONCE = 0x25</tt>
+| [[../bip-frost-psbt.mediawiki|?]]
+|-
+| FROST Partial Signature
+| <tt>PSBT_IN_FROST_PARTIAL_SIG = 0x26</tt>
+| [[../bip-frost-psbt.mediawiki|?]]
+|-
 | Proprietary Use Type
 | <tt>PSBT_IN_PROPRIETARY = 0xFC</tt>
 | [[../bip-0174.mediawiki|174]]
