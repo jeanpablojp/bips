@@ -148,8 +148,8 @@ A secret nonce must not be used for more than one partial signature, and a signe
 
 A combiner must fail if two PSBTs have a <tt>PSBT_IN_FROST_SIGNERS</tt>, <tt>PSBT_IN_FROST_PUB_NONCE</tt> or <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field with the same key and different values.
 
-If any of the PSBTs has a <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt> field, the combined PSBT must have that field with the bitwise AND of the values of the PSBTs, except for the Has SIGHASH_SINGLE flag, which is the bitwise OR.
-A PSBT that lacks the field counts as having the value 0.
+A combiner must set each of the Inputs Modifiable and Outputs Modifiable flags of <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt> in the combined PSBT if and only if every PSBT has that flag set, and the Has SIGHASH_SINGLE flag if and only if any PSBT has it set.
+A PSBT that lacks the field has no flag set.
 
 ====Finalizer====
 
