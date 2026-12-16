@@ -200,6 +200,10 @@ A combiner that does not know them may keep either of two conflicting values, an
 A reference implementation in Python is in [[bip-frost-psbt/reference.py|reference.py]], and [[bip-frost-psbt/tests.py|tests.py]] takes every case of the test vectors through it.
 It must not be used with real keys.
 
+==Acknowledgements==
+
+Thanks to hunterinvariants for suggesting the combiner rule for <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt> and its test vectors.
+
 ==Copyright==
 
 This BIP is licensed under the BSD 2-clause license.
