@@ -1012,7 +1012,7 @@ def test_vectors_roles():
     """The cases of the vectors for one role: another selection, a signer that adds nothing or fails, a combiner, a finalizer."""
     with open(VECTORS) as f:
         vectors = json.load(f)
-    assert [len(vectors[k]) for k in ("other_signers", "signer", "combiner", "finalizer")] == [1, 26, 7, 8]
+    assert [len(vectors[k]) for k in ("other_signers", "signer", "combiner", "finalizer")] == [1, 26, 10, 8]
     for case in vectors["other_signers"]:
         g = Group(case["group"])
         new = ref.updater_select_other_signers(from_b64(case["earlier"]), 0, g.thresh_pk, case["identifiers"], g.t)

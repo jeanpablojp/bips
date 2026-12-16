@@ -760,9 +760,9 @@ def combine(psbts: List[PSBT]) -> PSBT:
     """BIP 174's combiner, which fails when a FROST field has one key and two values.
 
     Of two values under another key it keeps the first. PSBT_GLOBAL_TX_MODIFIABLE
-    is combined as Bitcoin Core combines it: a flag is set if both PSBTs have it
-    set, with an absent field as 0, and the Has SIGHASH_SINGLE flag is set if
-    either has it set.
+    is combined as the Combiner section requires: the bitwise AND of the values,
+    with an absent field as 0, except for the Has SIGHASH_SINGLE flag, which is
+    the bitwise OR.
     """
     out = psbts[0].copy()
     modifiable = bytes([PSBT_GLOBAL_TX_MODIFIABLE])
