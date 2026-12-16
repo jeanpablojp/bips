@@ -148,6 +148,9 @@ A secret nonce must not be used for more than one partial signature, and a signe
 
 A combiner must fail if two PSBTs have a <tt>PSBT_IN_FROST_SIGNERS</tt>, <tt>PSBT_IN_FROST_PUB_NONCE</tt> or <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field with the same key and different values.
 
+If any of the PSBTs has a <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt> field, the combined PSBT must have that field with the bitwise AND of the values of the PSBTs, except for the Has SIGHASH_SINGLE flag, which is the bitwise OR.
+A PSBT that lacks the field counts as having the value 0.
+
 ====Finalizer====
 
 The finalizer determines the tweaks, the tweaked threshold public key and the message as a signer does.
@@ -177,14 +180,14 @@ The signer uses the chain code it holds, and fails when a <tt>PSBT_GLOBAL_XPUB</
 [[bip-0174.mediawiki|BIP 174]] lets a combiner keep either value when two PSBTs have one key with two values, and lets it refuse for a type that it understands.
 This document requires the refusal, because signers that saw the dropped value would go on working on a session that the PSBT no longer describes.
 
+[[bip-0370.mediawiki|BIP 370]] has a signer update <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt> after it signs, and has no rule for a combiner, which could keep the value of an earlier copy and undo that.
+The rule of this document is the one that [https://github.com/bitcoin/bitcoin/blob/f1a8c07a0728a37819f29d5d2fd3d856e948f981/src/psbt.cpp#L58-L67 Bitcoin Core] follows.
+
 ==Test Vectors==
 
 The test vectors are in [[bip-frost-psbt/vectors.json|vectors.json]].
 The file has valid and invalid PSBTs for each of the three fields, complete signing sessions with the PSBT after every step, and cases for the signer, the combiner and the finalizer.
 [[bip-frost-psbt/gen_vectors.py|gen_vectors.py]] writes it with fixed keys and with fixed bytes in place of the random ones, so that it comes out the same on every run.
-
-When two copies of a PSBT differ in <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt>, [[bip-0174.mediawiki|BIP 174]] lets a combiner keep either value, and neither [[bip-0370.mediawiki|BIP 370]] nor this document has another rule for it.
-In the test vectors the combined PSBT has a modifiable flag set only if every copy has it set, and the Has SIGHASH_SINGLE flag set if any copy has it set, which is what Bitcoin Core does.
 
 ==Backwards Compatibility==
 

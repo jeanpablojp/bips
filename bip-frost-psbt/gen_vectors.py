@@ -43,9 +43,9 @@ ABOUT = [
     "In round_one and round_two each entry is one signer working on its own copy of the PSBT named in from. A signer that adds "
     "nothing returns that PSBT as it is, and so does a signer of round_two that is given its PSBT a second time. The finalizer "
     "holds no key material.",
-    "Where the copies of round_two differ in PSBT_GLOBAL_TX_MODIFIABLE, partial_sigs has a modifiable flag set only if every copy "
-    "has it set, and the Has SIGHASH_SINGLE flag set if any copy has it set. That is how Bitcoin Core combines PSBTs. BIP 174 "
-    "lets a combiner keep either value, and neither BIP 370 nor the BIP of these vectors has another rule for it.",
+    "Where the copies of round_two differ in PSBT_GLOBAL_TX_MODIFIABLE, partial_sigs has the value that the Combiner section "
+    "requires: a modifiable flag is set only if every copy has it set, and the Has SIGHASH_SINGLE flag is set if any copy has "
+    "it set.",
     "The secret nonces are given, so that round two can be repeated. rand is what took the place of the random bytes of "
     "NonceGen, which got the secret share, the identifier, the public share, the x-only Taproot output key and the message.",
     "other_signers: an updater selects the signers in identifiers, from the PSBT in earlier to the PSBT in new. secnonces has the "
@@ -460,6 +460,23 @@ def combiner_cases():
     assert kept.inputs[0][ref.signers_key(g.thresh_pk, leaf)] == ref.encode_ids([0, 1]) and ref.signers_key(g.thresh_pk) in kept.inputs[0]
     cases.append({"comment": "One PSBT has the selection for the key path and the other has a PSBT_IN_FROST_SIGNERS field with a tapleaf "
                              "hash. The combined PSBT has both.", "psbts": [b64(one), b64(x)], "result": b64(kept)})
+    # PSBT_GLOBAL_TX_MODIFIABLE, in PSBTs of version 2.
+    flags = bytes([ref.PSBT_GLOBAL_TX_MODIFIABLE])
+    for hash_type, after, text in ((None, 0x00, "0x00"), (0x83, 0x05, "0x05, with SIGHASH_SINGLE|SIGHASH_ANYONECANPAY")):
+        signers = [g.signer(i, derives=False) for i in range(g.n)]
+        earlier = t.both_orders(t.round_one(t.build(2, g, hash_type=hash_type, modifiable=0x03), signers, tag=f"combiner flags {after}"))
+        ref.updater_select_signers(earlier, 0, g.thresh_pk, [0, 1], g.t)
+        later = t.round_two(earlier, [signers[0]])[0]
+        both = t.both_orders([earlier, later])
+        assert earlier.g[flags] == b"\x03" and later.g[flags] == both.g[flags] == bytes([after])
+        cases.append({"comment": "PSBT version 2. One PSBT has PSBT_GLOBAL_TX_MODIFIABLE at 0x03, and the other has a partial signature "
+                                 f"and the field at {text}. The combined PSBT has the field at 0x{after:02x}.",
+                      "psbts": [b64(earlier), b64(later)], "result": b64(both)})
+    with_field, without = t.build(2, g, modifiable=0x03), t.build(2, g)
+    both = t.both_orders([with_field, without])
+    assert flags not in without.g and both.g[flags] == b"\x00"
+    cases.append({"comment": "PSBT version 2. One PSBT has PSBT_GLOBAL_TX_MODIFIABLE at 0x03 and the other lacks the field. The combined "
+                             "PSBT has the field at 0x00.", "psbts": [b64(with_field), b64(without)], "result": b64(both)})
     return cases
 
 
