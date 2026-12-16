@@ -54,7 +54,8 @@ ABOUT = [
     "signer: the signer of identifier, with the chain code in chain_code or none, and with the secret nonces listed, which it "
     "has not used, is given the PSBT. expected is unchanged when it adds no public nonce and no partial signature, and fails "
     "when it fails. Either way the PSBT stays as it is and no secret nonce is used.",
-    "combiner: PSBTs to combine. Either result has the combined PSBT, or fails is true.",
+    "combiner: PSBTs to combine. Either result has the combined PSBT, or fails is true. Where result has "
+    "PSBT_GLOBAL_TX_MODIFIABLE at 0x00, a combined PSBT without the field has the same flags.",
     "finalizer: PSBTs for which a finalizer adds no signature.",
 ]
 
