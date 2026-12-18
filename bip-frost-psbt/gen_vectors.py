@@ -28,7 +28,7 @@ SIGNERS, PUB_NONCE, PARTIAL_SIG = (bytes([n]) for n in ref.FROST_TYPES)
 
 ABOUT = [
     "Test vectors for the PSBT fields of BIP 445 FROST signing. Written by gen_vectors.py, with the reference code of BIP 445 at "
-    "version 0.14.0.",
+    "version 0.14.1.",
     "Every PSBT is in base64. Every other byte string is in hex. Two serializations of one PSBT can differ in the order of the "
     "pairs of a map, so PSBTs are to be compared as maps. In this file every map has its keys in ascending order.",
     "groups: the key material, taken from sign_verify_vectors.json of BIP 445, and the chain code used where a key is derived.",
