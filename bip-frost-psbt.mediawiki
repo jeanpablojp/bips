@@ -111,7 +111,7 @@ Updaters should add <tt>PSBT_OUT_TAP_INTERNAL_KEY</tt> and <tt>PSBT_OUT_TAP_BIP3
 
 ====Signer====
 
-A signer holds its participant identifier, its secret share, the threshold public key, the threshold and the number of participants of its group, and the chain code if the group derives keys.
+A signer holds its participant identifier, its secret share, the threshold public key, the public shares, the threshold and the number of participants of its group, and the chain code if the group derives keys.
 The signer must take them from its own storage, and never from a PSBT.
 
 The key that signs an input is the threshold public key, or a key derived from it by unhardened [[bip-0032.mediawiki|BIP 32]] derivation, with the signer's own chain code, along the path of a <tt>PSBT_IN_TAP_BIP32_DERIVATION</tt> field that has the fingerprint of the threshold public key and whose keydata is the derived key, as x-only.
@@ -139,7 +139,7 @@ A signer produces a partial signature only if:
 
 If the fourth condition is not met, the signer must not replace its <tt>PSBT_IN_FROST_PUB_NONCE</tt> field.
 
-The signer runs <tt>NonceAgg</tt> on the public nonces of the listed identifiers, and <tt>Sign</tt> with the session context made of its own key material, the listed identifiers, the aggregate nonce, the tweaks and the message.
+The signer runs <tt>NonceAgg</tt> on the public nonces of the listed identifiers, and <tt>Sign</tt> with the session context made of its own key material, the listed identifiers and their public shares, the aggregate nonce, the tweaks and the message.
 The signer adds the partial signature in a <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field and erases the secret nonce.
 In a PSBT of version 2, a signer that adds a <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field must update <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt> as [[bip-0370.mediawiki|BIP 370]] requires of a signer that adds a signature with the same sighash type.
 A secret nonce must not be used for more than one partial signature, and a signer that cannot tell whether it has used a secret nonce must treat that secret nonce as used.
