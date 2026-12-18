@@ -250,8 +250,8 @@ def sessions():
                 "3of5", [1, 2, 3], form="output", version=2, modifiable=0x03, modifiable_after=0x00),
         session(9, "2of3, two inputs. The internal key of the first is derived from the threshold public key along 0/1, and the "
                 "internal key of the second along 0/2.", "2of3", [0, 2], paths=((0, 1), (0, 2))),
-        session(10, "2of3, two inputs. The second spends a Taproot output of another wallet and has the signature of that wallet. "
-                "The signers add fields to the first input only.", "2of3", [1, 2], n_inputs=2, other_wallet=True),
+        session(10, "2of3, two inputs, PSBT version 2. The second spends a Taproot output of another wallet and has the signature of "
+                "that wallet. The signers add fields to the first input only.", "2of3", [1, 2], version=2, n_inputs=2, other_wallet=True),
         session(11, "2of3, two inputs with PSBT_IN_SIGHASH_TYPE. It is SIGHASH_ALL in the first, whose signature has the byte 0x01 "
                 "after it, and SIGHASH_DEFAULT in the second, whose signature has 64 bytes.", "2of3", [1, 2], n_inputs=2,
                 hash_types=(ref.SIGHASH_ALL, ref.SIGHASH_DEFAULT)),
