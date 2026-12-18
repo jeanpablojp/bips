@@ -203,6 +203,7 @@ It must not be used with real keys.
 ==Acknowledgements==
 
 Thanks to hunterinvariants for suggesting the combiner rule for <tt>PSBT_GLOBAL_TX_MODIFIABLE</tt> and its test vectors.
+Thanks to bruce-104 for suggesting a PSBTv2 test vector with an input of another wallet.
 
 ==Copyright==
 
