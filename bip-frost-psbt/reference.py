@@ -42,6 +42,7 @@ PSBT_GLOBAL_OUTPUT_COUNT = 0x05
 PSBT_GLOBAL_TX_MODIFIABLE = 0x06
 PSBT_GLOBAL_VERSION = 0xFB
 
+PSBT_IN_NON_WITNESS_UTXO = 0x00
 PSBT_IN_WITNESS_UTXO = 0x01
 PSBT_IN_SIGHASH_TYPE = 0x03
 PSBT_IN_FINAL_SCRIPTWITNESS = 0x08
@@ -568,12 +569,57 @@ def hash_type_of(inp: Dict[bytes, bytes]) -> int:
     return SIGHASH_DEFAULT if value is None else int.from_bytes(value, "little")
 
 
+def previous_tx_outputs(raw: bytes) -> Tuple[bytes, List[TxOut]]:
+    """The txid and the outputs of a transaction in network serialization, with or without witness data."""
+    r = Reader(raw)
+    version = r.read(4)
+    segwit = raw[4:6] == b"\x00\x01"
+    if segwit:
+        r.read(2)
+    ins = []
+    for _ in range(r.compact_size()):
+        outpoint = r.read(36)
+        script_sig = r.read(r.compact_size())
+        ins.append(outpoint + compact_size(len(script_sig)) + script_sig + r.read(4))
+    outs = []
+    for _ in range(r.compact_size()):
+        amount = r.uint(8)
+        outs.append(TxOut(amount, r.read(r.compact_size())))
+    if segwit:
+        for _ in ins:
+            for _ in range(r.compact_size()):
+                r.read(r.compact_size())
+    locktime = r.read(4)
+    if not r.done():
+        raise ValueError("trailing data after the previous transaction")
+    stripped = version + compact_size(len(ins)) + b"".join(ins) + compact_size(len(outs)) + b"".join(ser_output(o) for o in outs) + locktime
+    return sha256(sha256(stripped)), outs
+
+
+def spent_output_of(psbt: PSBT, index: int) -> Optional[TxOut]:
+    """The output that an input spends, from PSBT_IN_WITNESS_UTXO or else from PSBT_IN_NON_WITNESS_UTXO.
+
+    BIP 174 has an input that spends a non-segwit output carry only the previous
+    transaction. That transaction counts only if it has the txid of the input's
+    outpoint and an output at its index.
+    """
+    inp = psbt.inputs[index]
+    utxo = inp.get(bytes([PSBT_IN_WITNESS_UTXO]))
+    if utxo is not None:
+        return spent_output(utxo)
+    prev = inp.get(bytes([PSBT_IN_NON_WITNESS_UTXO]))
+    if prev is None:
+        return None
+    txid, outs = previous_tx_outputs(prev)
+    outpoint = psbt.tx().vin[index]
+    if txid != outpoint.prev_txid or outpoint.prev_index >= len(outs):
+        return None
+    return outs[outpoint.prev_index]
+
+
 def message(psbt: PSBT, index: int) -> bytes:
     """The BIP 341 signature hash of the input for the key path, computed from the PSBT."""
-    spent = []
-    for m in psbt.inputs:
-        utxo = m.get(bytes([PSBT_IN_WITNESS_UTXO]))
-        spent.append(None if utxo is None else spent_output(utxo))
+    spent = [spent_output_of(psbt, i) for i in range(len(psbt.inputs))]
     return taproot_sighash(psbt.tx(), index, spent, hash_type_of(psbt.inputs[index]))
 
 

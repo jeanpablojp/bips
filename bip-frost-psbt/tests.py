@@ -556,7 +556,7 @@ def test_byte_layout():
     # The types of BIP 174, BIP 370 and BIP 371 that the code reads or writes.
     numbers = {"GLOBAL_UNSIGNED_TX": 0x00, "GLOBAL_XPUB": 0x01, "GLOBAL_TX_VERSION": 0x02, "GLOBAL_FALLBACK_LOCKTIME": 0x03,
                "GLOBAL_INPUT_COUNT": 0x04, "GLOBAL_OUTPUT_COUNT": 0x05, "GLOBAL_TX_MODIFIABLE": 0x06, "GLOBAL_VERSION": 0xFB,
-               "IN_WITNESS_UTXO": 0x01, "IN_SIGHASH_TYPE": 0x03, "IN_FINAL_SCRIPTWITNESS": 0x08, "IN_PREVIOUS_TXID": 0x0E,
+               "IN_NON_WITNESS_UTXO": 0x00, "IN_WITNESS_UTXO": 0x01, "IN_SIGHASH_TYPE": 0x03, "IN_FINAL_SCRIPTWITNESS": 0x08, "IN_PREVIOUS_TXID": 0x0E,
                "IN_OUTPUT_INDEX": 0x0F, "IN_SEQUENCE": 0x10, "IN_REQUIRED_TIME_LOCKTIME": 0x11, "IN_REQUIRED_HEIGHT_LOCKTIME": 0x12,
                "IN_TAP_KEY_SIG": 0x13, "IN_TAP_BIP32_DERIVATION": 0x16, "IN_TAP_INTERNAL_KEY": 0x17, "IN_TAP_MERKLE_ROOT": 0x18,
                "IN_FROST_SIGNERS": 0x24, "IN_FROST_PUB_NONCE": 0x25, "IN_FROST_PARTIAL_SIG": 0x26,
@@ -731,6 +731,48 @@ def test_input_of_another_wallet():
             raises(lambda: a.add_nonce(psbt, 0), "a previous output needed for the signature hash is missing")
         else:
             assert a.add_nonce(psbt, 0, rand("alone"))
+
+
+def test_input_with_the_previous_transaction_only():
+    """Another input carries only PSBT_IN_NON_WITNESS_UTXO, as BIP 174 has for a non-segwit input, and its output enters the message."""
+    g = Group("2of3")
+    script = b"\x76\xa9\x14" + bytes(range(40, 60)) + b"\x88\xac"
+    ins_outs = (b"\x01" + rand("previous") + bytes(4) + b"\x00" + b"\xff" * 4
+                + b"\x01" + (95_000).to_bytes(8, "little") + ref.compact_size(len(script)) + script)
+    plain = (2).to_bytes(4, "little") + ins_outs + bytes(4)
+    # The same transaction with witness data, which its txid does not cover.
+    witnessed = (2).to_bytes(4, "little") + b"\x00\x01" + ins_outs + b"\x01\x01\x00" + bytes(4)
+    txid = hashlib.sha256(hashlib.sha256(plain).digest()).digest()
+    nwu = bytes([ref.PSBT_IN_NON_WITNESS_UTXO])
+
+    def spending(version, prev, index=0):
+        psbt = build(version, g, n_inputs=2)
+        if version == 0:
+            tx = psbt.tx()
+            vin = [tx.vin[0], ref.TxIn(txid, index, tx.vin[1].sequence)]
+            psbt.g[bytes([ref.PSBT_GLOBAL_UNSIGNED_TX])] = ref.serialize_tx(ref.Tx(tx.version, vin, tx.vout, tx.locktime))
+        else:
+            psbt.inputs[1][bytes([ref.PSBT_IN_PREVIOUS_TXID])] = txid
+            psbt.inputs[1][bytes([ref.PSBT_IN_OUTPUT_INDEX])] = index.to_bytes(4, "little")
+        kept = (ref.PSBT_IN_PREVIOUS_TXID, ref.PSBT_IN_OUTPUT_INDEX, ref.PSBT_IN_SEQUENCE)
+        psbt.inputs[1] = {k: v for k, v in psbt.inputs[1].items() if k[0] in kept}
+        psbt.inputs[1][nwu] = prev
+        return copy_of(psbt)
+
+    for version in (0, 2):
+        for prev in (plain, witnessed):
+            psbt = spending(version, prev)
+            assert ref.spent_output_of(psbt, 1) == ref.TxOut(95_000, script)
+            signers = [g.signer(i, derives=False) for i in range(3)]
+            psbt = both_orders(round_one(psbt, signers, tag="previous transaction"))
+            ref.updater_select_signers(psbt, 0, g.thresh_pk, [0, 2], g.t)
+            psbt = both_orders(round_two(psbt, signers))
+            assert ref.finalizer_add_signature(psbt, 0, g.thresh_pk)
+        # A previous transaction with another txid, or with no output at the outpoint's index, gives no output.
+        other = spending(version, plain[:-4] + (1).to_bytes(4, "little"))
+        assert ref.spent_output_of(other, 1) is None
+        raises(lambda: ref.message(other, 0), "a previous output needed for the signature hash is missing")
+        assert ref.spent_output_of(spending(version, plain, index=1), 1) is None
 
 
 def test_change_output():
