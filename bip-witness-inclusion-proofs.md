@@ -9,6 +9,7 @@
   License: BSD-2-Clause
   Discussion: 2025-10-30: https://github.com/bitcoin/bitcoin/pull/32844#pullrequestreview-3400680165
               2026-11-22: https://groups.google.com/g/bitcoindev/c/TRghxgpNc94
+              2026-12-21: https://delvingbitcoin.org/t/witness-transaction-inclusion-proofs-keeping-one-format/3886
   Requires: 37, 141, 144
 ```
 
