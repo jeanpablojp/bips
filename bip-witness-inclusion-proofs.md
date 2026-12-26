@@ -332,10 +332,11 @@ For the transactions in the fixtures of the Bitcoin Core draft[^core-draft], the
 
 ## Acknowledgements
 
-SomberNight described the contents of the proof and the checks a client makes in the discussion of Bitcoin Core pull request 32844.
-Luke Dashjr wrote the implementation in that pull request, which Bitcoin Knots ships and whose layout format 2 follows in blocks without a witness commitment.
-Sjors Provoost wrote the draft that continues it, and its choice of mainnet blocks is reused here.
-Anthony Towns asked for the proofs to be documented in a BIP with test vectors, and described the two cases of format 2.
+SomberNight described the proof and the checks a client makes.
+Luke Dashjr wrote the implementation in Bitcoin Knots, whose layout format 2 follows in blocks without a witness commitment.
+Sjors Provoost wrote the Bitcoin Core draft, whose mainnet blocks are reused here.
+Anthony Towns asked for a BIP with test vectors and described the two cases of format 2.
+EverestAn wrote another verifier, and reading it led to two more test vectors.
 
 ## Copyright
 
