@@ -353,6 +353,9 @@ add_valid("Format 2: 16,666 made-up leaves, the largest transaction count allowe
 # Encoding errors.
 expect_invalid("Unknown format byte", "mainnet 586", b"\x03" + p586_1[1:], False, "BAD_FORMAT")
 expect_invalid("Proof cut short", "mainnet 586", p586_1[:-1], False, "TRUNCATED")
+depth_at = 81 + len(parse_proof(p586_1).coinbase_tx)
+assert p586_1[depth_at] == len(parse_proof(p586_1).coinbase_branch)
+expect_invalid("Proof cut short before the depth", "mainnet 586", p586_1[:depth_at], False, "TRUNCATED")
 expect_invalid("One byte after the last entry", "mainnet 586", p586_1 + b"\x00", False, "TRAILING_DATA")
 expect_invalid("Depth 33, in a made-up tree where every hash is consistent", "synthetic",
                made_up_tree(33, 0xffffffff), True, "BAD_DEPTH")
@@ -601,6 +604,8 @@ expect_invalid("Format 2: version -2, the layout Bitcoin Knots 29.1 writes for a
 expect_invalid("Format 2: version -4", "mainnet 586", struct.pack("<i", -4) + p586_f2[4:], False, "BAD_FORMAT")
 expect_invalid("Format 2: the byte that says whether the coinbase transaction is proven is 2", "mainnet 586",
                p586_f2[:-1] + b"\x02", False, "BAD_PROVE_COINBASE")
+expect_invalid("Format 2: proof cut short before the byte that says whether the coinbase transaction is proven",
+               "mainnet 586", p586_f2[:-1], False, "TRUNCATED")
 expect_invalid("Format 2: one byte after the end", "mainnet 586", p586_f2 + b"\x00", False, "TRAILING_DATA")
 expect_invalid("Format 2: version -3 for the last block before activation, whose coinbase transaction has a "
                "commitment output; a prover that picks the layout from the commitment output builds this",

@@ -315,7 +315,7 @@ Proofs of txids, such as those of [BIP 37](bip-0037.mediawiki) and `gettxoutproo
 ## Test Vectors
 
 The directory [test_vectors](bip-witness-inclusion-proofs/test_vectors) has two files.
-`valid.json` has 35 proofs that must be accepted, and `invalid.json` has 73 proofs that must be rejected, in both formats.
+`valid.json` has 35 proofs that must be accepted, and `invalid.json` has 75 proofs that must be rejected, in both formats.
 Each vector gives the serialized proof in hexadecimal and the value of `segwit_active` to verify it with.
 The `expected` object of a valid vector is the result of the verification: `block_hash`, `has_witness_commitment`, `coinbase_txid` and the `entries`, each with a `position` and a `wtxid`.
 The `error` field of an invalid vector names the first check that fails in the reference implementation, and other implementations only need to reject the proof.
