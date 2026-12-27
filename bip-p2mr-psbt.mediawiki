@@ -1,0 +1,169 @@
+<pre>
+  BIP: ?
+  Layer: Applications
+  Title: P2MR Fields for PSBT
+  Authors: jeanpablojp <me@jeanpablo.jp>
+  Status: Draft
+  Type: Specification
+  Assigned: ?
+  License: BSD-2-Clause
+  Requires: 174, 360, 370, 371
+</pre>
+
+==Abstract==
+
+This document specifies the fields that carry [[bip-0360.mediawiki|BIP 360]] Pay-to-Merkle-Root (P2MR) data in a PSBT, for [[bip-0174.mediawiki|BIP 174]] PSBTv0 and [[bip-0370.mediawiki|BIP 370]] PSBTv2.
+It adds a field for the leaf scripts of a P2MR input and a field for its signatures, and uses fields of [[bip-0371.mediawiki|BIP 371]] for the derivation paths of X-only keys and for the script tree of an output.
+
+==Motivation==
+
+[[bip-0360.mediawiki|BIP 360]] defines P2MR, a SegWit version 2 output that commits to the Merkle root of a script tree and has no key path.
+It says nothing about PSBTs.
+
+Deployed software does not always accept P2MR data in two of the fields that [[bip-0371.mediawiki|BIP 371]] defines for Taproot inputs.
+<tt>PSBT_IN_TAP_LEAF_SCRIPT</tt> is keyed by the [[bip-0341.mediawiki|BIP 341]] control block, which contains an internal key, and a P2MR control block has none.
+Bitcoin Core checks the signatures in <tt>PSBT_IN_TAP_SCRIPT_SIG</tt> against the sighash type that it expects for the input, which by default is <tt>SIGHASH_ALL</tt> unless the output is a Taproot one.
+
+P2MR has no field in the type registry.
+The open pull request [https://github.com/bitcoinjs/bitcoinjs-lib/blob/df42ced2e68fda540809d3220b7b7c2d5ac411a0/ts_src/psbt/bip371.ts#L515-L541 bitcoinjs-lib#2312] puts the P2MR control block in <tt>PSBT_IN_TAP_LEAF_SCRIPT</tt>, and [https://github.com/BitGo/BitGoWASM/blob/b5fcfd626ae203646da588fcd312ff39e2a79d21/packages/wasm-utxo/src/fixed_script_wallet/bitgo_psbt/mod.rs#L1345-L1357 BitGo's wasm-utxo] writes <tt>PSBT_OUT_TAP_TREE</tt> and <tt>PSBT_OUT_TAP_BIP32_DERIVATION</tt> for P2MR outputs.
+This document defines the fields that a P2MR input or output uses, so that one implementation can read the PSBT that another one writes.
+
+==Specification==
+
+In this document a P2MR output is an output with the scriptPubKey defined in [[bip-0360.mediawiki|BIP 360]], and a P2MR input is an input that spends one.
+An X-only public key is a 32-byte public key as defined in [[bip-0340.mediawiki|BIP 340]].
+The leaf hash of a P2MR leaf is the tapleaf hash of [[bip-0341.mediawiki|BIP 341]], and a signature for a P2MR leaf signs the signature message of [[bip-0342.mediawiki|BIP 342]].
+
+The new per-input types are defined as follows:
+
+{|
+! Name
+! <tt><keytype></tt>
+! <tt><keydata></tt>
+! <tt><valuedata></tt>
+! Versions Requiring Inclusion
+! Versions Requiring Exclusion
+! Versions Allowing Inclusion
+|-
+| rowspan="2"|P2MR Leaf Script
+| rowspan="2"|<tt>PSBT_IN_P2MR_LEAF_SCRIPT = TBD</tt>
+| <tt><bytes control block></tt>
+| <tt><bytes script> <8-bit uint leaf version></tt>
+| rowspan="2"|
+| rowspan="2"|
+| rowspan="2"| 0, 2
+|-
+| The control block for this leaf as specified in BIP 360.
+It contains the leaf version and the Merkle path to this leaf, and no internal key.
+Its length is 1 + 32 * m bytes, for an integer m from 0 to 128.
+| The script for this leaf as would be provided in the witness stack, followed by the single byte leaf version.
+The script may be empty, and the value is then the leaf version byte alone.
+The leaves included in this field should be those that the signers of this input are expected to be able to sign for.
+Finalizers should remove this field after <tt>PSBT_IN_FINAL_SCRIPTWITNESS</tt> is constructed.
+|-
+| rowspan="2"|P2MR Script Spend Signature
+| rowspan="2"|<tt>PSBT_IN_P2MR_SCRIPT_SIG = TBD</tt>
+| <tt><32 byte xonlypubkey> <32 byte leafhash></tt>
+| <tt><64 or 65 byte signature></tt>
+| rowspan="2"|
+| rowspan="2"|
+| rowspan="2"| 0, 2
+|-
+| An X-only public key involved in a leaf script, followed by the leaf hash of the leaf it is part of.
+| The 64 or 65 byte Schnorr signature for this public key and leaf.
+Finalizers should remove this field after <tt>PSBT_IN_FINAL_SCRIPTWITNESS</tt> is constructed.
+|}
+
+===Fields of BIP 371===
+
+The following fields of [[bip-0371.mediawiki|BIP 371]] are used for P2MR inputs and outputs as they are for Taproot ones:
+
+* <tt>PSBT_IN_TAP_BIP32_DERIVATION</tt>, for the derivation path of an X-only public key in a leaf of a P2MR input.
+* <tt>PSBT_OUT_TAP_TREE</tt>, for the script tree of a P2MR output.
+* <tt>PSBT_OUT_TAP_BIP32_DERIVATION</tt>, for the derivation path of an X-only public key in a leaf of a P2MR output.
+
+A P2MR output has no internal key and no key path.
+<tt>PSBT_IN_TAP_KEY_SIG</tt>, <tt>PSBT_IN_TAP_INTERNAL_KEY</tt> and <tt>PSBT_IN_TAP_MERKLE_ROOT</tt> must not be added to a P2MR input, and <tt>PSBT_OUT_TAP_INTERNAL_KEY</tt> must not be added to a P2MR output.
+
+<tt>PSBT_IN_TAP_LEAF_SCRIPT</tt> and <tt>PSBT_IN_TAP_SCRIPT_SIG</tt> must not be added to a P2MR input.
+The leaves and the signatures of a P2MR input are carried in <tt>PSBT_IN_P2MR_LEAF_SCRIPT</tt> and <tt>PSBT_IN_P2MR_SCRIPT_SIG</tt>, which must not be added to an input that is not a P2MR input.
+
+A Signer or a Finalizer must ignore any of these six fields of BIP 371 that it finds on a P2MR input or output.
+
+This document defines no field for the signature or the derivation path of a public key that is not X-only.
+
+===Sighash Types===
+
+<tt>PSBT_IN_SIGHASH_TYPE</tt> applies to a P2MR input as it does to any other input, except that it must not be added with the value 0, which is <tt>SIGHASH_DEFAULT</tt> in [[bip-0341.mediawiki|BIP 341]].
+If a P2MR input does not have the field, a Signer should use <tt>SIGHASH_DEFAULT</tt>, which gives a 64-byte signature.
+
+===UTXO Types===
+
+A P2MR input can use just <tt>PSBT_IN_WITNESS_UTXO</tt>.
+
+==Rationale==
+
+The leaf scripts get a field of their own because parsers check the key data of <tt>PSBT_IN_TAP_LEAF_SCRIPT</tt> as a BIP 341 control block.
+BIP 371 has invalid test vectors for a control block that is too long or too short.
+[https://github.com/bitcoin/bitcoin/blob/f0de87f040621468b956f01f526a43a010310501/src/psbt.h#L812-L818 Bitcoin Core] and [https://github.com/bitcoin-core/HWI/blob/e63a0af2bf5c7c60b8cc71d99aba59068e8be0f0/hwilib/psbt.py#L370-L373 HWI] require that control block to have at least 33 bytes, and the control block of a P2MR leaf at depth zero is one byte.
+[https://github.com/btcsuite/btcd/blob/a0b92d1f86dbc0e8010ead471d84f282244e0f81/txscript/taproot.go#L183-L224 btcd], [https://github.com/rust-bitcoin/rust-bitcoin/blob/ae0d8bba6687e12e4f31930ed11fcac643ccbb7c/bitcoin/src/taproot/mod.rs#L1112-L1125 rust-bitcoin], which [https://github.com/rust-bitcoin/rust-psbt/blob/0cfead3b72be0b909d2f903fe216d52ee16f7d15/src/map/v0/input.rs#L1126-L1127 rust-psbt] calls, and [https://github.com/ElementsProject/libwally-core/blob/f7b0a15b8d6fc79a5c4ed0123955dd482934483e/src/map.c#L674-L696 libwally] also parse the 32 bytes after the first byte as an internal key.
+In a P2MR control block those bytes are the first hash of the Merkle path, which is the X coordinate of a curve point about half of the time.
+For a depth of 1 or more, a BIP 360 control block has the length of a BIP 341 control block one level shallower, so a parser cannot tell the two apart by their length.
+
+A tree with a single leaf has that leaf at depth zero.
+It is the single-key <tt>OP_CHECKSIG</tt> example of BIP 360, which runs such trees again since version 0.13.0 and says that wallet and relay policy may still discourage them.
+
+The valid spends in BIP 360's [[bip-0360/ref-impl/common/tests/data/p2mr_spending.json|spend vectors]] make three PSBTs.
+With their leaves in <tt>PSBT_IN_TAP_LEAF_SCRIPT</tt>, Bitcoin Core, HWI, btcd, rust-bitcoin, rust-psbt and libwally refuse the one that has a depth-zero input, and btcd, rust-bitcoin, rust-psbt and libwally also refuse one whose leaves are all at depths 1 and 2.
+A parser that refuses one input refuses the whole PSBT.
+A Bitcoin Core wallet that owns another input of a transaction with a depth-zero P2MR leaf in that field fails to decode the PSBT and cannot sign.
+With the leaves in a field type that none of them knows, all six accept the three PSBTs.
+bitcoinjs-lib accepts them either way.
+
+The signatures get a field of their own because Bitcoin Core does not treat a signature in <tt>PSBT_IN_TAP_SCRIPT_SIG</tt> on a P2MR input as it treats one on a Taproot input.
+Since version 30.0, [https://github.com/bitcoin/bitcoin/blob/f0de87f040621468b956f01f526a43a010310501/src/psbt.cpp#L690-L722 Bitcoin Core] checks every signature in that field against the sighash type that it expects for the input.
+Unless the caller asks for another, that is <tt>SIGHASH_DEFAULT</tt> for a Taproot output and <tt>SIGHASH_ALL</tt> for any other.
+A 64-byte signature for a P2MR leaf, which has the default sighash type of BIP 341, fails that check.
+A Bitcoin Core wallet that owns another input of the transaction returns an error for such a PSBT and does not sign.
+It signs when the same signature is in a field type that it does not know.
+
+<tt>SIGHASH_DEFAULT</tt> is the default for a P2MR input because its leaves follow the signature rules of BIP 342, where a 64-byte signature implies that type.
+BIP 174 says that a Signer should use <tt>SIGHASH_ALL</tt> when an input has no sighash type, and BIP 371 has no rule of its own for Taproot inputs.
+The field is left out for <tt>SIGHASH_DEFAULT</tt> because of what released software does with the value 0.
+Since version 30.0, Bitcoin Core returns an error for a P2MR input that has that value, with or without a signature, and [https://github.com/ElementsProject/libwally-core/blob/f7b0a15b8d6fc79a5c4ed0123955dd482934483e/src/psbt.c#L3226-L3227 libwally] does not write the field back.
+
+<tt>PSBT_IN_WITNESS_UTXO</tt> is enough for a P2MR input for the reason that BIP 371 gives for Taproot inputs.
+A signature for a P2MR leaf signs the same message as one for a Taproot leaf, with the same commitment to the amounts and the output scripts that the transaction spends.
+
+The PSBTs are in [[bip-p2mr-psbt/psbts.json|psbts.json]], each with a description, and [[bip-p2mr-psbt/README.md|README.md]] says how to run them.
+
+The derivation paths and the script tree of an output use the fields of BIP 371 because those hold the same data for a P2MR leaf as for a Taproot one, and <tt>PSBT_OUT_TAP_TREE</tt> describes a script tree without the internal key.
+The same parsers and the Bitcoin Core wallets accept them on P2MR inputs and outputs.
+
+A writer that also added the leaves and the signatures in <tt>PSBT_IN_TAP_LEAF_SCRIPT</tt> and <tt>PSBT_IN_TAP_SCRIPT_SIG</tt>, for software that reads them there, would produce the PSBTs that the software above refuses, so this document doesn't allow it.
+Signers and Finalizers ignore those fields on a P2MR input to keep a single place for the leaves and the signatures.
+
+The fields of the Taproot key path have nothing to hold in a P2MR input or output.
+There's no internal key, and the Merkle root is the witness program of the output.
+
+Public keys that are not X-only are not covered.
+BIP 360 leaves post-quantum signature algorithms to a separate proposal, and fields for their keys and signatures can follow once such a proposal specifies them.
+
+==Test Vectors==
+
+TBD
+
+==Backward Compatibility==
+
+This document adds two new fields to the existing PSBT format.
+Software that follows [[bip-0174.mediawiki|BIP 174]] and does not know them ignores them and passes them through.
+The fields of [[bip-0371.mediawiki|BIP 371]] that this document uses keep the format that they already have.
+Software that reads the leaves and the signatures of a P2MR input from <tt>PSBT_IN_TAP_LEAF_SCRIPT</tt> and <tt>PSBT_IN_TAP_SCRIPT_SIG</tt> will not find them in a PSBT that follows this document.
+
+==Reference Implementation==
+
+TBD
+
+==Copyright==
+
+This BIP is licensed under the BSD 2-clause license.
