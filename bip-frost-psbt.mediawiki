@@ -103,6 +103,7 @@ If the key was derived from the threshold public key, the updater should add a <
 The updater may add a <tt>PSBT_GLOBAL_XPUB</tt> field with an extended public key that has the threshold public key, its chain code, depth 0 and child number 0.
 
 The updater selects the signers by adding a <tt>PSBT_IN_FROST_SIGNERS</tt> field.
+The updater may also add <tt>PSBT_IN_FROST_PUB_NONCE</tt> fields with public nonces that the participants generated in advance.
 
 To select other signers for an input, the updater starts from a new PSBT for the same transaction and adds a <tt>PSBT_IN_FROST_SIGNERS</tt> field with the new selection.
 The updater must not add to that input any <tt>PSBT_IN_FROST_PARTIAL_SIG</tt> field of the earlier PSBT, nor the <tt>PSBT_IN_FROST_PUB_NONCE</tt> field of a participant that has added a partial signature to that input.
