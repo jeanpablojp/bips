@@ -55,16 +55,14 @@ PSBT_IN_PREVIOUS_TXID = 0x0E
 PSBT_IN_OUTPUT_INDEX = 0x0F
 PSBT_OUT_AMOUNT = 0x03
 PSBT_OUT_SCRIPT = 0x04
-# Not in the type registry of BIP 174. They stand in for the five P2MR fields, which have no numbers yet.
-# In an input map, for PSBT_IN_P2MR_LEAF_SCRIPT, PSBT_IN_P2MR_SCRIPT_SIG and PSBT_IN_P2MR_BIP32_DERIVATION.
-UNKNOWN_LEAF_TYPE = 0x40
-UNKNOWN_SIG_TYPE = 0x41
-UNKNOWN_DERIVATION_TYPE = 0x42
-# In an output map, for PSBT_OUT_P2MR_TREE and PSBT_OUT_P2MR_BIP32_DERIVATION.
-UNKNOWN_TREE_TYPE = 0x40
-UNKNOWN_OUT_DERIVATION_TYPE = 0x41
+# The five fields of the BIP, with the numbers that it proposes. They are not in the type registry of BIP 174 yet.
+PSBT_IN_P2MR_LEAF_SCRIPT = 0x27
+PSBT_IN_P2MR_SCRIPT_SIG = 0x28
+PSBT_IN_P2MR_BIP32_DERIVATION = 0x29
+PSBT_OUT_P2MR_TREE = 0x0B
+PSBT_OUT_P2MR_BIP32_DERIVATION = 0x0C
 TAP_TYPES = (PSBT_IN_TAP_LEAF_SCRIPT, PSBT_IN_TAP_SCRIPT_SIG)
-UNKNOWN_TYPES = (UNKNOWN_LEAF_TYPE, UNKNOWN_SIG_TYPE)
+P2MR_TYPES = (PSBT_IN_P2MR_LEAF_SCRIPT, PSBT_IN_P2MR_SCRIPT_SIG)
 
 # The regtest key of the wallet input of the cosign PSBTs, as a descriptor to import, and the output it gives.
 WALLET_KEY = "wpkh(cMahea7zqjxrtgAbB7LSGbcQUr1uX1ojuat9jZodMN87K7XCyj5v)#pdry7alk"
@@ -234,7 +232,7 @@ def read_group(group):
             "first_hash": control[1:33],
         }
         # Rebuild the witness from the serialized fields: the signature, then the script and the control block.
-        for leaf_type, sig_type in (TAP_TYPES, UNKNOWN_TYPES):
+        for leaf_type, sig_type in (TAP_TYPES, P2MR_TYPES):
             rebuilt = []
             for keytype, keydata, value in read_pairs(leaf_fields(inputs[index], leaf_type, sig_type)):
                 rebuilt += [value] if keytype == sig_type else [value[:-1], keydata]
@@ -275,14 +273,14 @@ def vector_psbts():
             ))
         if any(entry["signature"] for entry in inputs):  # Without a signed leaf this would be the next PSBT.
             psbts.append((
-                f"g{g}_unknown_leaf",
-                f"Group {g}. The leaf of every input is in type 0x40 and the signature of every signed leaf is in PSBT_IN_TAP_SCRIPT_SIG.",
-                group_psbt(tx, inputs, UNKNOWN_LEAF_TYPE, PSBT_IN_TAP_SCRIPT_SIG, everything),
+                f"g{g}_p2mr_leaf",
+                f"Group {g}. The leaf of every input is in PSBT_IN_P2MR_LEAF_SCRIPT and the signature of every signed leaf is in PSBT_IN_TAP_SCRIPT_SIG.",
+                group_psbt(tx, inputs, PSBT_IN_P2MR_LEAF_SCRIPT, PSBT_IN_TAP_SCRIPT_SIG, everything),
             ))
         psbts.append((
-            f"g{g}_unknown_leaf_sig",
-            f"Group {g}. The leaf of every input is in type 0x40 and the signature of every signed leaf is in type 0x41.",
-            group_psbt(tx, inputs, *UNKNOWN_TYPES, everything),
+            f"g{g}_p2mr_leaf_sig",
+            f"Group {g}. The leaf of every input is in PSBT_IN_P2MR_LEAF_SCRIPT and the signature of every signed leaf is in PSBT_IN_P2MR_SCRIPT_SIG.",
+            group_psbt(tx, inputs, *P2MR_TYPES, everything),
         ))
         for index, entry in enumerate(inputs):
             description = f"Group {g}, with the leaf of input {index} only, in PSBT_IN_TAP_LEAF_SCRIPT"
@@ -324,7 +322,7 @@ def cosign_psbts():
     txids = [bytes([0x55]) * 32, bytes([0x44]) * 32]
     wallet = witness_utxo(100000, WALLET_SCRIPT_PUBKEY)
     utxo = witness_utxo(100000, script_pubkey)
-    leaf = pair(UNKNOWN_LEAF_TYPE, b"\xc1", script + b"\xc0")
+    leaf = pair(PSBT_IN_P2MR_LEAF_SCRIPT, b"\xc1", script + b"\xc0")
     signature = bytes([0x01]) * 64
     one_output = unsigned_tx(txids, [(198000, WALLET_SCRIPT_PUBKEY)])
     two_outputs = unsigned_tx(txids, [(148000, WALLET_SCRIPT_PUBKEY), (50000, script_pubkey)])
@@ -332,13 +330,13 @@ def cosign_psbts():
         (
             "cosign_tap_script_sig",
             "A transaction with two inputs. Input 0 spends a P2WPKH output of the wallet key in README.md. Input 1 spends a P2MR "
-            "output of someone else, with its leaf in type 0x40 and a 64-byte signature in PSBT_IN_TAP_SCRIPT_SIG.",
+            "output of someone else, with its leaf in PSBT_IN_P2MR_LEAF_SCRIPT and a 64-byte signature in PSBT_IN_TAP_SCRIPT_SIG.",
             psbt_v0(one_output, [wallet, utxo + pair(PSBT_IN_TAP_SCRIPT_SIG, xonly + leaf_hash, signature) + leaf], [b""]),
         ),
         (
-            "cosign_unknown_leaf_sig",
-            "As cosign_tap_script_sig, with the signature in type 0x41.",
-            psbt_v0(one_output, [wallet, utxo + pair(UNKNOWN_SIG_TYPE, xonly + leaf_hash, signature) + leaf], [b""]),
+            "cosign_p2mr_leaf_sig",
+            "As cosign_tap_script_sig, with the signature in PSBT_IN_P2MR_SCRIPT_SIG.",
+            psbt_v0(one_output, [wallet, utxo + pair(PSBT_IN_P2MR_SCRIPT_SIG, xonly + leaf_hash, signature) + leaf], [b""]),
         ),
         (
             "cosign_tap_leaf_script",
@@ -356,7 +354,7 @@ def cosign_psbts():
 
 
 def v2_psbts():
-    """PSBTv2 with a leaf of the vectors in the fields of BIP 371 and in the unknown types, and with the derivation and tree fields of BIP 371."""
+    """PSBTv2 with a leaf of the vectors in the fields of BIP 371 and in the ones of the BIP, and with the derivation and tree fields of BIP 371."""
     xonly, script, leaf_hash, script_pubkey, derivation, tree = made_up_leaf()
     entries = [entry for group in json.loads(VECTORS.read_text())["scriptPathSpending"] for entry in read_group(group)[1]]
     depth_zero = next(entry for entry in entries if entry["depth"] == 0 and entry["signature"])
@@ -371,9 +369,9 @@ def v2_psbts():
             psbt_v2([outpoint + entry["utxo"] + leaf_fields(entry, *TAP_TYPES)], [output]),
         ))
         psbts.append((
-            f"v2_{name}_unknown_types",
-            f"PSBTv2. The leaf of v2_{name}_tap_fields in type 0x40 and its signature in type 0x41.",
-            psbt_v2([outpoint + entry["utxo"] + leaf_fields(entry, *UNKNOWN_TYPES)], [output]),
+            f"v2_{name}_p2mr_fields",
+            f"PSBTv2. The leaf of v2_{name}_tap_fields in PSBT_IN_P2MR_LEAF_SCRIPT and its signature in PSBT_IN_P2MR_SCRIPT_SIG.",
+            psbt_v2([outpoint + entry["utxo"] + leaf_fields(entry, *P2MR_TYPES)], [output]),
         ))
     tap_input = outpoint + witness_utxo(100000, script_pubkey) + pair(PSBT_IN_TAP_BIP32_DERIVATION, xonly, derivation)
     psbts.append((
@@ -385,26 +383,26 @@ def v2_psbts():
 
 
 def five_field_psbts():
-    """PSBTs with the leaf, a signature, the derivation paths and the tree in the unknown types of the five P2MR fields."""
+    """PSBTs with the leaf, a signature, the derivation paths and the tree in the five fields of the BIP."""
     xonly, script, leaf_hash, script_pubkey, derivation, tree = made_up_leaf()
     signature = bytes([0x01]) * 64
     origin = derivation[33:]  # The fingerprint and the path of made_up_leaf(), without its list of one leaf hash.
     # The input fields and the output fields of the leaf of made_up_leaf(), which is alone in its tree.
-    in_fields = pair(UNKNOWN_SIG_TYPE, xonly + leaf_hash, signature) + pair(UNKNOWN_LEAF_TYPE, b"\xc1", script + b"\xc0")
-    in_fields += pair(UNKNOWN_DERIVATION_TYPE, xonly, derivation)
+    in_fields = pair(PSBT_IN_P2MR_SCRIPT_SIG, xonly + leaf_hash, signature) + pair(PSBT_IN_P2MR_LEAF_SCRIPT, b"\xc1", script + b"\xc0")
+    in_fields += pair(PSBT_IN_P2MR_BIP32_DERIVATION, xonly, derivation)
     tree_value = bytes([0, 0xC0]) + compact_size(len(script)) + script
-    out_fields = pair(UNKNOWN_TREE_TYPE, b"", tree_value) + pair(UNKNOWN_OUT_DERIVATION_TYPE, xonly, derivation)
+    out_fields = pair(PSBT_OUT_P2MR_TREE, b"", tree_value) + pair(PSBT_OUT_P2MR_BIP32_DERIVATION, xonly, derivation)
     psbts = [(
         "key32_five_fields",
-        "A P2MR input whose leaf has an X-only key, with the leaf in type 0x40, a signature in type 0x41 and a derivation path in "
-        "type 0x42. The output is P2MR, with its tree in type 0x40 and a derivation path in type 0x41.",
+        "A P2MR input whose leaf has an X-only key, with the leaf, a signature and a derivation path in the three input fields of the "
+        "BIP. The output is P2MR, with its tree and a derivation path in the two output fields.",
         psbt_v0(unsigned_tx([bytes([0x13]) * 32], [(90000, script_pubkey)]), [witness_utxo(100000, script_pubkey) + in_fields], [out_fields]),
     )]
     two_outputs = unsigned_tx([bytes([0x55]) * 32, bytes([0x44]) * 32], [(148000, WALLET_SCRIPT_PUBKEY), (50000, script_pubkey)])
     psbts.append((
         "cosign_five_fields",
-        "As cosign_tap_script_sig, where input 1 has its leaf, a 64-byte signature and a derivation path in types 0x40, 0x41 and "
-        "0x42, and a second output, which is P2MR, has its tree and a derivation path in types 0x40 and 0x41.",
+        "As cosign_tap_script_sig, where input 1 has its leaf, a 64-byte signature and a derivation path in the three input "
+        "fields of the BIP, and a second output, which is P2MR, has its tree and a derivation path in the two output fields.",
         psbt_v0(two_outputs, [witness_utxo(100000, WALLET_SCRIPT_PUBKEY), witness_utxo(100000, script_pubkey) + in_fields], [b"", out_fields]),
     ))
     entries = [entry for group in json.loads(VECTORS.read_text())["scriptPathSpending"] for entry in read_group(group)[1]]
@@ -414,10 +412,10 @@ def five_field_psbts():
     output = pair(PSBT_OUT_AMOUNT, b"", struct.pack("<q", 90000)) + pair(PSBT_OUT_SCRIPT, b"", script_pubkey)
     psbts.append((
         "v2_five_fields",
-        "PSBTv2. The leaf and the signature of v2_m1_unknown_types, with a derivation path in type 0x42, and a P2MR output with its "
-        "tree in type 0x40 and a derivation path in type 0x41.",
-        psbt_v2([outpoint + entry["utxo"] + leaf_fields(entry, *UNKNOWN_TYPES)
-                 + pair(UNKNOWN_DERIVATION_TYPE, key, compact_size(1) + entry_hash + origin)], [output + out_fields]),
+        "PSBTv2. The leaf and the signature of v2_m1_p2mr_fields, with a derivation path in PSBT_IN_P2MR_BIP32_DERIVATION, and a "
+        "P2MR output with its tree and a derivation path in the two output fields of the BIP.",
+        psbt_v2([outpoint + entry["utxo"] + leaf_fields(entry, *P2MR_TYPES)
+                 + pair(PSBT_IN_P2MR_BIP32_DERIVATION, key, compact_size(1) + entry_hash + origin)], [output + out_fields]),
     ))
     return psbts
 
@@ -452,9 +450,9 @@ def owner_psbts():
         ),
         (
             "owner_tap_derivation",
-            "As owner_taproot_leaf, where input 1 spends a P2MR output with that leaf alone. The leaf is in type 0x40 and the "
-            "derivation path of its key is in PSBT_IN_TAP_BIP32_DERIVATION.",
-            witness_utxo(100000, one_leaf) + pair(PSBT_IN_TAP_BIP32_DERIVATION, key1, derivation) + pair(UNKNOWN_LEAF_TYPE, b"\xc1", leaf),
+            "As owner_taproot_leaf, where input 1 spends a P2MR output with that leaf alone. The leaf is in PSBT_IN_P2MR_LEAF_SCRIPT "
+            "and the derivation path of its key is in PSBT_IN_TAP_BIP32_DERIVATION.",
+            witness_utxo(100000, one_leaf) + pair(PSBT_IN_TAP_BIP32_DERIVATION, key1, derivation) + pair(PSBT_IN_P2MR_LEAF_SCRIPT, b"\xc1", leaf),
         ),
         (
             "owner_tap_leaf_derivation",
@@ -464,9 +462,9 @@ def owner_psbts():
             + pair(PSBT_IN_TAP_BIP32_DERIVATION, key1, derivation),
         ),
         (
-            "owner_unknown_types",
-            "As owner_tap_derivation, with the derivation path in type 0x42.",
-            witness_utxo(100000, one_leaf) + pair(UNKNOWN_LEAF_TYPE, b"\xc1", leaf) + pair(UNKNOWN_DERIVATION_TYPE, key1, derivation),
+            "owner_p2mr_fields",
+            "As owner_tap_derivation, with the derivation path in PSBT_IN_P2MR_BIP32_DERIVATION.",
+            witness_utxo(100000, one_leaf) + pair(PSBT_IN_P2MR_LEAF_SCRIPT, b"\xc1", leaf) + pair(PSBT_IN_P2MR_BIP32_DERIVATION, key1, derivation),
         ),
     ]
     return [(name, description, psbt_v0(tx, [wallet, fields], [b""])) for name, description, fields in cases]

@@ -1,6 +1,6 @@
 # P2MR PSBTs for parser, wallet and signer checks
 
-These are the PSBTs that the Rationale of the [BIP](../bip-p2mr-psbt.mediawiki) refers to. Except for `owner_taproot_leaf`, a Taproot control, they carry P2MR data in the fields of BIP 371 and in unassigned field types.
+These are the PSBTs that the Rationale of the [BIP](../bip-p2mr-psbt.mediawiki) refers to. Except for `owner_taproot_leaf`, a Taproot control, they carry P2MR data in the fields of BIP 371 and in the five fields of the BIP.
 
 ## Files
 
@@ -9,7 +9,7 @@ These are the PSBTs that the Rationale of the [BIP](../bip-p2mr-psbt.mediawiki) 
 
 Most of the PSBTs come from the valid spends in the [spend vectors of BIP 360](../bip-0360/ref-impl/common/tests/data/p2mr_spending.json), as of bitcoin/bips commit `79c931ea`. Before it writes anything, the script checks the control block and the leaf hash of every vector against the vector file and the Merkle root against the output it spends, then parses the fields back and rebuilds the witness from them.
 
-Types 0x40, 0x41 and 0x42 aren't in the registry. They stand in for the five fields of the BIP until those have numbers, with the same keydata and valuedata. In an input map they are `PSBT_IN_P2MR_LEAF_SCRIPT`, `PSBT_IN_P2MR_SCRIPT_SIG` and `PSBT_IN_P2MR_BIP32_DERIVATION`, and in an output map 0x40 and 0x41 are `PSBT_OUT_P2MR_TREE` and `PSBT_OUT_P2MR_BIP32_DERIVATION`.
+The numbers of the five fields, 0x27 to 0x29 for an input and 0x0b and 0x0c for an output, are the ones that the BIP proposes. They aren't in the [type registry](../bip-0174/type-registry.mediawiki) yet.
 
 The signatures of the PSBTs whose names start with `key` or `cosign` are placeholders, and those of the `v2` PSBTs are the signatures of the vectors, which were made for another transaction. The `owner` PSBTs have no signatures.
 
