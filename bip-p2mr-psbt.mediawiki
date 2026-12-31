@@ -58,7 +58,7 @@ The new per-input types are defined as follows:
 It contains the leaf version and the Merkle path to this leaf, and no internal key.<ref>'''Why is the leaf script not in <tt>PSBT_IN_TAP_LEAF_SCRIPT</tt>?'''
 The key data of that field is a BIP 341 control block, which has an internal key after its first byte.
 A P2MR control block has none, so a reader of that field reads the first hash of the Merkle path as an internal key, and the one-byte control block of a tree with a single leaf is shorter than the field allows.</ref>
-| The script for this leaf as would be provided in the witness stack, followed by the single byte leaf version.
+| The script for this leaf as would be provided in the witness stack, followed by the single byte leaf version, which must be the one in the control block.
 The leaves included in this field should be those that the signers of this input are expected to be able to sign for.
 Before it signs for a leaf, a Signer must check that the Merkle root computed from the script and the control block is the witness program of the output that the input spends.<ref>'''Why does the Signer check the leaf against the output?'''
 BIP 174 has a Signer make the same check for a redeemScript and a witnessScript, to only produce valid signatures for what it expects to sign.</ref>
@@ -89,7 +89,7 @@ Finalizers should remove this field after <tt>PSBT_IN_FINAL_SCRIPTWITNESS</tt> i
 | A 32 byte X-only public key involved in this input.
 | A compact size unsigned integer representing the number of leaf hashes, followed by a list of leaf hashes, followed by the 4 byte master key fingerprint concatenated with the derivation path of the public key.
 The derivation path is represented as 32-bit little endian unsigned integer indexes concatenated with each other.
-The leaf hashes are of the leaves which involve this public key.
+The leaf hashes are of the leaves which involve this public key, and there must be at least one.
 Finalizers should remove this field after <tt>PSBT_IN_FINAL_SCRIPTWITNESS</tt> is constructed.
 |}
 
@@ -129,8 +129,19 @@ The Merkle root of the tree is the witness program of the output.
 | A 32 byte X-only public key involved in this output.
 | A compact size unsigned integer representing the number of leaf hashes, followed by a list of leaf hashes, followed by the 4 byte master key fingerprint concatenated with the derivation path of the public key.
 The derivation path is represented as 32-bit little endian unsigned integer indexes concatenated with each other.
-The leaf hashes are of the leaves which involve this public key.
+The leaf hashes are of the leaves which involve this public key, and there must be at least one.
 |}
+
+===MuSig2===
+
+The MuSig2 fields of [[bip-0373.mediawiki|BIP 373]] apply to a P2MR leaf as they do to a Taproot leaf.
+Where BIP 373 names <tt>PSBT_IN_TAP_BIP32_DERIVATION</tt>, <tt>PSBT_OUT_TAP_BIP32_DERIVATION</tt> or <tt>PSBT_IN_TAP_SCRIPT_SIG</tt>, a P2MR input or output uses <tt>PSBT_IN_P2MR_BIP32_DERIVATION</tt>, <tt>PSBT_OUT_P2MR_BIP32_DERIVATION</tt> or <tt>PSBT_IN_P2MR_SCRIPT_SIG</tt>.
+
+===Sighash Types===
+
+The sighash types of a signature for a P2MR leaf are those of [[bip-0341.mediawiki|BIP 341]].
+If a P2MR input has no <tt>PSBT_IN_SIGHASH_TYPE</tt>, a Signer should use <tt>SIGHASH_DEFAULT</tt>, which signs the whole transaction as <tt>SIGHASH_ALL</tt> does and gives a 64-byte signature.
+The field should be left out for <tt>SIGHASH_DEFAULT</tt>, which has the value 0.
 
 ===UTXO Types===
 
