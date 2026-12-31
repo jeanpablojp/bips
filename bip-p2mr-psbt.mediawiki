@@ -29,7 +29,7 @@ Therefore new fields must be defined to allow PSBTs to carry the information nec
 In this document a P2MR output is an output with the scriptPubKey defined in [[bip-0360.mediawiki|BIP 360]], and a P2MR input is an input that spends one.
 The leaf hash and the leaf version of a P2MR leaf are the tapleaf hash and the leaf version of [[bip-0341.mediawiki|BIP 341]].
 
-The fields of [[bip-0371.mediawiki|BIP 371]] are for Taproot inputs and outputs.
+The fields of [[bip-0371.mediawiki|BIP 371]] are for Taproot inputs and outputs, and a P2MR input or output does not use them.
 P2MR data goes in the fields below.<ref>'''Why are the signatures, the derivation paths and the tree not in the fields of BIP 371, which have the same format?'''
 A Taproot tree is checked against the output through the internal key, and a P2MR tree against the witness program itself.
 Software that does not know P2MR ignores a field type that it does not know, but it can act on a field of BIP 371.
