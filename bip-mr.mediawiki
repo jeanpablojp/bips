@@ -45,7 +45,7 @@ scriptPubKey: OP_2 <merkle_root>
 Key expressions within an <tt>mr()</tt> expression must only create x-only public keys, as in <tt>tr()</tt> expressions.
 Uncompressed public keys are not allowed. Compressed public keys are allowed, but will be implicitly converted to x-only public keys.
 The keys derived from extended keys must be serialized as x-only public keys.
-<tt>musig()</tt> expressions, specified in [[bip-0390.mediawiki|BIP 390]], are not allowed within <tt>mr()</tt>.
+Whether <tt>musig()</tt> expressions can be used within <tt>mr()</tt> is specified in [[bip-0390.mediawiki|BIP 390]].
 
 The output can only be spent through one of its leaves, with the control block defined in BIP 360.
 Note that an <tt>mr()</tt> descriptor holding public keys reveals them to anyone who has it.
@@ -55,7 +55,7 @@ BIP 360 points out that extended public keys and wallet descriptors reveal quant
 
 There's no key argument because a P2MR output has no internal key.
 The tree notation is the one from BIP 386, so a parser can share it between <tt>tr()</tt> and <tt>mr()</tt>.
-BIP 360 notes that users can move script trees from P2TR outputs to P2MR outputs, and with the same notation, moving a tree with no <tt>musig()</tt> in it only changes the outer expression.
+BIP 360 notes that users can move script trees from P2TR outputs to P2MR outputs, and with the same notation, moving a tree that is valid in both <tt>tr()</tt> and <tt>mr()</tt> only changes the outer expression.
 The name follows <tt>tr()</tt> for P2TR, and a [https://github.com/jbride/rust-miniscript/tree/p2mr rust-miniscript branch] that implements P2MR already parses <tt>mr()</tt> with the same name and notation.
 
 The witness version is the one BIP 360 assigns to P2MR.
@@ -70,8 +70,8 @@ The expression is top level only, as <tt>tr()</tt> is, because a P2MR output scr
 Only leaf version 0xc0 can be written, since the tree notation of BIP 386 has no way to give a leaf another version.
 A raw leaf expression with an explicit version has been [https://delvingbitcoin.org/t/tr-rawnode-and-rawleaf-support/901 discussed] for <tt>tr()</tt> and would serve <tt>mr()</tt> in the same way.
 
-<tt>musig()</tt> is excluded because BIP 390 lists the expressions it can appear in, and <tt>mr()</tt> isn't one of them.
-Allowing it would be a change to BIP 390, like the one [https://github.com/bitcoin/bips/pull/2050 bitcoin/bips#2050] made for <tt>rawtr()</tt>.
+The use of <tt>musig()</tt> is left to BIP 390 because that document lists the expressions it can appear in.
+Adding one to the list is a change to BIP 390, like the one [https://github.com/bitcoin/bips/pull/2050 bitcoin/bips#2050] made for <tt>rawtr()</tt>, and needs no change here.
 
 Keys for post-quantum signature schemes are not covered.
 BIP 360 leaves the signature algorithms to a separate proposal, and a key expression for them can follow once one is specified.
@@ -133,7 +133,6 @@ Invalid Descriptors
 * Uncompressed private key in a leaf: <tt>mr({pk(5KYZdUEo39z3FPrtuX2QbbwGnNP5zTd7yyr2SC1j299sBCnWjss),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 * Uncompressed public key in a leaf: <tt>mr({pk(04a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd5b8dec5235a0fa8722476c7709c02559e3aa73aa03918ba2d492eea75abea235),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 * X-only key with no point on the curve in a leaf: <tt>mr({pk(0000000000000000000000000000000000000000000000000000000000000005),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
-* <tt>musig()</tt> in a leaf: <tt>mr({pk(musig(02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9,03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,023590a94e768f8e1815c2f24b4d80a8e3149316c3518ce7b7ad338368d038ca66)),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 * Multipath specifiers of mismatched lengths: <tt>mr({pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/<0;1>/*),pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/<3;4;5>/*)})</tt>
 
 ==Backwards Compatibility==
