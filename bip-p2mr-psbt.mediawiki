@@ -16,6 +16,7 @@
 This document specifies the fields that carry [[bip-0360.mediawiki|BIP 360]] Pay-to-Merkle-Root (P2MR) data in a PSBT, for [[bip-0174.mediawiki|BIP 174]] PSBTv0 and [[bip-0370.mediawiki|BIP 370]] PSBTv2.
 It adds three per-input fields, for the leaf scripts, the signatures and the key derivation paths.
 It adds two per-output fields, for the script tree and the key derivation paths.
+Fields for other signature schemes, such as ML-DSA, SLH-DSA, SHRINCS or P-521, are left out until a BIP specifies them for leaf scripts.
 
 ==Motivation==
 
