@@ -1,0 +1,114 @@
+<pre>
+  BIP: ?
+  Layer: Applications
+  Title: mr() Output Script Descriptors for Waystone
+  Authors: jeanpablojp <me@jeanpablo.jp>
+  Status: Draft
+  Type: Specification
+  Assigned: ?
+  License: BSD-2-Clause
+  Requires: 363, 380, 386, BIP-Waystone, BIP-Wayscript, BIP-Schnorr-secp521r1
+</pre>
+
+==Abstract==
+
+This document specifies <tt>mr()</tt> output script descriptors for the Pay-to-Merkle-Root (P2MR) output of [https://github.com/BitcoinWaystone/bips/pull/2 Waystone].
+It also specifies the <tt>secp521r1()</tt>, <tt>shrincs()</tt> and <tt>hybrid()</tt> key expressions, for the public keys that [https://github.com/BitcoinWaystone/bips/pull/1 Wayscript] adds to those outputs.
+
+==Motivation==
+
+[https://github.com/BitcoinWaystone/bips/blob/f471883ebea23c1e34f819443d942920bb8dba96/bip-waystone.md Waystone] defines P2MR, a SegWit version 2 output that commits to the Merkle root of a script tree and has no key path.
+No existing descriptor can describe such an output by its tree.
+The <tt>tr()</tt> descriptor of [[bip-0386.mediawiki|BIP 386]] needs an internal key and produces a SegWit version 1 output, and [[bip-0380.mediawiki|BIP 380]] has no key expression for secp521r1 or SHRINCS keys.
+
+Another [https://github.com/jeanpablojp/bips/blob/mr-descriptors/bip-mr.mediawiki draft] specifies <tt>mr()</tt> for the P2MR of [[bip-0360.mediawiki|BIP 360]].
+The same descriptor produces a different script there, and only one of the two P2MR designs can be deployed.
+
+==Specification==
+
+===<tt>mr()</tt>===
+
+A new script expression is defined: <tt>mr()</tt>.
+
+The <tt>mr(TREE)</tt> expression can only be used as a top level expression.
+It takes a single tree expression, as defined in BIP 386, and produces a P2MR output script.
+
+The script expressions allowed in the tree are the ones allowed in a <tt>tr()</tt> tree, and they can use the key expressions below.
+Each one becomes a leaf with leaf version 0xc2.
+The Merkle root of the tree is computed as in [[bip-0341.mediawiki|BIP 341]] and is the witness program itself.
+
+<pre>
+merkle_root:  HashTapLeaf(TREE) for a single leaf, HashTapBranch(TREE) otherwise
+scriptPubKey: OP_2 <merkle_root>
+</pre>
+
+===Keys===
+
+Every public key in a leaf is written as a type byte followed by the key, as specified in [https://github.com/BitcoinWaystone/bips/blob/4e627caf9271a343999ce7711e1ddbca647cccdd/bip-wayscript.md Wayscript]:
+
+{| class="wikitable"
+! Key expression !! Type byte !! Key
+|-
+| <tt>KEY</tt> || 0x01 || 32 bytes, x-only
+|-
+| <tt>secp521r1(HEX)</tt> || 0x02 || 66 bytes
+|-
+| <tt>shrincs(HEX)</tt> || 0x40 || 48 bytes
+|-
+| <tt>hybrid(...)</tt> || sum of the type bytes of its keys || its keys in the order of this table, without their own type bytes
+|}
+
+A script expression that hashes a public key hashes these bytes, and <tt>sortedmulti_a()</tt> sorts by them.
+
+<tt>KEY</tt> is a key expression as defined in BIP 380. It must only create x-only public keys, with the same rules as in <tt>tr()</tt> expressions.
+Whether it can be a <tt>musig()</tt> expression is specified in [[bip-0390.mediawiki|BIP 390]].
+
+In <tt>secp521r1(HEX)</tt>, <tt>HEX</tt> must be 132 hex characters that encode a valid public key of [https://github.com/BitcoinWaystone/bips/blob/32ad551193791e36c4aad572d3f42951129798d9/bip-schnorr-secp521r1.md Schnorr Signatures for secp521r1].
+In <tt>shrincs(HEX)</tt>, it must be 96 hex characters that encode a public key of [https://github.com/SHRINCS/bips/blob/19e39029f73ff8a1b096ec67798d8d9675955406/bip-0363.md BIP 363].
+Key origin information can come before <tt>HEX</tt>, as in <tt>shrincs([deadbeef/0h/0h/0h]HEX)</tt>. It has the format of BIP 380 and doesn't change the script.
+
+<tt>hybrid()</tt> takes two or three keys, separated by commas and in any order: at most one <tt>KEY</tt>, one <tt>secp521r1()</tt> and one <tt>shrincs()</tt>.
+All of its keys must belong to the same signer, as in Wayscript.
+
+The three new key expressions can only be used inside <tt>mr()</tt>. Key origin information can't come before them, and derivation steps and <tt>/*</tt> can't come after them.
+A <tt>KEY</tt> inside a <tt>hybrid()</tt> follows the same rules as in the rest of the tree.
+
+===Use in wallets===
+
+Waystone recommends that every leaf require a secp521r1 or SHRINCS signature. <tt>mr()</tt> can also write leaves that don't, such as <tt>mr(pk(KEY))</tt>.
+
+The keys in <tt>secp521r1()</tt> and <tt>shrincs()</tt> are fixed. A descriptor without a ranged <tt>KEY</tt> describes a single output, and a ranged one repeats its fixed keys in every output.
+
+Outputs that share a fixed key can be linked when they're spent. A leaf with only fixed keys can link them without ever being spent, because the Merkle path of another leaf shows its hash, which is the same in every output. A ranged <tt>KEY</tt> in that leaf gives it a different hash in every output.
+
+===Examples===
+
+* <tt>mr({pk(secp521r1(HEX)),pk(hybrid(secp521r1(HEX),shrincs(HEX)))})</tt>: a secp521r1 leaf, and a leaf that needs a different secp521r1 key and a SHRINCS key.
+* <tt>mr(pk(hybrid(xpub.../0/*,shrincs(HEX))))</tt>: a ranged secp256k1 key and a fixed SHRINCS key, both needed to sign.
+* <tt>mr({sortedmulti_a(2,secp521r1(HEX),secp521r1(HEX),secp521r1(HEX)),sortedmulti_a(2,shrincs(HEX),shrincs(HEX),shrincs(HEX))})</tt>: a 2-of-3 with secp521r1 keys, and another one with SHRINCS keys.
+* <tt>mr({pk(secp521r1(HEX)),and_v(v:pk(secp521r1(HEX)),older(52560))})</tt>: a second key that can spend after 52560 blocks.
+
+==Rationale==
+
+A plain <tt>KEY</tt> is a secp256k1 key, as in every other descriptor.
+The new keys have names so that two key types can have the same length.
+<tt>shrincs()</tt> comes from a [https://delvingbitcoin.org/t/2749/37 sketch] by Pieter Wuille, and "hybrid" is the term Wayscript uses.
+
+<tt>hybrid()</tt> takes its keys in any order, like <tt>musig()</tt>, because their order in the script is fixed.
+
+Key origin information tells a signer which of its keys to use. How the signer derives a secp521r1 or SHRINCS key is [https://github.com/mit-dci/P2MR-Wallet-Proposals/pull/2 still being drafted], so these keys take no derivation steps here.
+Private SHRINCS keys are left out because a descriptor can't say whether the key still has its state. Private secp521r1 keys can follow with their derivation.
+
+==Backwards Compatibility==
+
+<tt>mr()</tt> descriptors use the format and general operation specified in BIP 380.
+This is a new descriptor, and it isn't compatible with implementations that predate it.
+An implementation of the <tt>mr()</tt> draft for BIP 360 accepts <tt>mr(pk(KEY))</tt> but produces a different script.
+
+==Test Vectors and Reference Implementation==
+
+Test vectors and a reference implementation are to follow.
+
+==Copyright==
+
+This BIP is licensed under the BSD 2-clause license.
