@@ -107,7 +107,8 @@ An implementation of the <tt>mr()</tt> draft for BIP 360 accepts <tt>mr(pk(KEY))
 
 ==Test Vectors and Reference Implementation==
 
-Test vectors and a reference implementation are to follow.
+The [[bip-mr-waystone/test-vectors.json|test vectors]] have valid descriptors with their leaves and output scripts, invalid descriptors with the rule that each one breaks, and signed transactions that spend every leaf of the examples above.
+The [[bip-mr-waystone/reference.py|reference implementation]] is a Python program that turns a descriptor into its output script. Without arguments, it replays the test vectors.
 
 ==Copyright==
 

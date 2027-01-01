@@ -1,0 +1,778 @@
+{
+ "comment": "Test vectors of the mr() descriptors for Waystone. valid: all the descriptors of a vector produce its outputs, the 0th, 1st and 2nd ones if they have a range. The leaves are in the order of the descriptor. invalid: each descriptor breaks the rule of the BIP that is quoted. spends: each transaction spends an output by the leaf at this position. The secret key of a secp521r1 or SHRINCS public key is one byte repeated, 65 times for secp521r1 and 48 times for the seed of SHRINCS, whose tree is unbalanced with a depth of 12. The byte is 01, 02, 03 for the secp521r1 keys and 04, 05, 06 for the SHRINCS keys of examples 3 and 4, 07 for both keys of the hybrid of example 1, and 08 for the SHRINCS key of example 2.",
+ "valid": [
+  {
+   "comment": "Example 1: a secp521r1 leaf, and a leaf that needs a different secp521r1 key and a SHRINCS key",
+   "descriptors": [
+    "mr({pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)),pk(hybrid(secp521r1(0ae885ae400c9674eeca8cf31f686419a33138db4aae8a20067d62c94d600bb2a48d989aa95f9615d4e5bacdc044e179803072f8f133e115d25e96c556e469bd8ad3),shrincs(070707070707070707070707070707078f9cfacfb90b2ea5149f3447f421e53d401f6beafbcdb939b6ed4bfd3fbd154d)))})"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "522081d9c27a83823372ef10ed8698f188ab5ad05f70728881e034b280f915af931b",
+     "merkleRoot": "81d9c27a83823372ef10ed8698f188ab5ad05f70728881e034b280f915af931b",
+     "leaves": [
+      {
+       "script": "43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac",
+       "leafHash": "3f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4",
+       "controlBlock": "c2ae169006b7981d66433cef32ceabd42ac416f796f963aa92736359221895532d"
+      },
+      {
+       "script": "4c73420ae885ae400c9674eeca8cf31f686419a33138db4aae8a20067d62c94d600bb2a48d989aa95f9615d4e5bacdc044e179803072f8f133e115d25e96c556e469bd8ad3070707070707070707070707070707078f9cfacfb90b2ea5149f3447f421e53d401f6beafbcdb939b6ed4bfd3fbd154dac",
+       "leafHash": "ae169006b7981d66433cef32ceabd42ac416f796f963aa92736359221895532d",
+       "controlBlock": "c23f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Example 2: a ranged secp256k1 key and a fixed SHRINCS key. An xprv gives the same scripts as its xpub",
+   "descriptors": [
+    "mr(pk(hybrid(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/0/*,shrincs(080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9))))",
+    "mr(pk(hybrid(xprvA1RpRA33e1JQ7ifknakTFpgNXPmW2YvmhqLQYMmrj4xJXXWYpDPS3xz7iAxn8L39njGVyuoseXzU6rcxFLJ8HFsTjSyQbLYnMpCqE2VbFWc/0/*,shrincs(080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9))))",
+    "mr(pk(hybrid(shrincs(080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9),[deadbeef/0h/0h/0h]xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/0/*)))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "52207f545cae69e29f433074816f978e7da3fae503fd8702882ea84bee52d96165af",
+     "merkleRoot": "7f545cae69e29f433074816f978e7da3fae503fd8702882ea84bee52d96165af",
+     "leaves": [
+      {
+       "script": "4c51418145454b87fc9ec3557478d6eadc2aea290b50f3c469b828abeb542ae8f8849d080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9ac",
+       "leafHash": "7f545cae69e29f433074816f978e7da3fae503fd8702882ea84bee52d96165af",
+       "controlBlock": "c2"
+      }
+     ]
+    },
+    {
+     "scriptPubKey": "522052429ba880e6c69320108c109da34343250fa2158cf6a39d032113754dd8efd0",
+     "merkleRoot": "52429ba880e6c69320108c109da34343250fa2158cf6a39d032113754dd8efd0",
+     "leaves": [
+      {
+       "script": "4c5141377ad06450813b5f7e10bc94b8b662513398c2d83086f8e67349a00909a5a5a4080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9ac",
+       "leafHash": "52429ba880e6c69320108c109da34343250fa2158cf6a39d032113754dd8efd0",
+       "controlBlock": "c2"
+      }
+     ]
+    },
+    {
+     "scriptPubKey": "5220211afaa46ef276c03bbe3cc1697edc3fd349688ededd6764ca95165ad6a832fc",
+     "merkleRoot": "211afaa46ef276c03bbe3cc1697edc3fd349688ededd6764ca95165ad6a832fc",
+     "leaves": [
+      {
+       "script": "4c51410a862a965e930b917327d4d08e6309aeb6a4fb0970e133c8ea0d034de04cc3b0080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9ac",
+       "leafHash": "211afaa46ef276c03bbe3cc1697edc3fd349688ededd6764ca95165ad6a832fc",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Example 3: a 2-of-3 with secp521r1 keys, and another one with SHRINCS keys",
+   "descriptors": [
+    "mr({sortedmulti_a(2,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb),secp521r1(0b20dfff4cfbff8f357f33def54a00f973cf35b9ca22dc341646fc21df7713195a1113f19717b6639c984c61e11e36d5c9992af483fcaa5b47449ef08c2cf84c9d71)),sortedmulti_a(2,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),shrincs(050505050505050505050505050505051674513d6c5f65b998ee02851851b1c8f03bd8fb18d2f6006792109494b25e4f),shrincs(06060606060606060606060606060606082284929d4d34a1e3c07786d29cd69710708b58706e4200036b23b986e24cce))})"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "5220e00feee54dfcff9ec4d4b797f416751aad2c344e970f3c4389bb75223ef7fc78",
+     "merkleRoot": "e00feee54dfcff9ec4d4b797f416751aad2c344e970f3c4389bb75223ef7fc78",
+     "leaves": [
+      {
+       "script": "43020ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cbac43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ba43020b20dfff4cfbff8f357f33def54a00f973cf35b9ca22dc341646fc21df7713195a1113f19717b6639c984c61e11e36d5c9992af483fcaa5b47449ef08c2cf84c9d71ba529c",
+       "leafHash": "2c293a1d120e70bd730fa67edf5b215b8691318fbaade3804ff2b84672e408f4",
+       "controlBlock": "c261bdab57ba2564544ac585bab925bbc6e6bb33bff8b6a69bdcf8680543173126"
+      },
+      {
+       "script": "314004040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77ac3140050505050505050505050505050505051674513d6c5f65b998ee02851851b1c8f03bd8fb18d2f6006792109494b25e4fba314006060606060606060606060606060606082284929d4d34a1e3c07786d29cd69710708b58706e4200036b23b986e24cceba529c",
+       "leafHash": "61bdab57ba2564544ac585bab925bbc6e6bb33bff8b6a69bdcf8680543173126",
+       "controlBlock": "c22c293a1d120e70bd730fa67edf5b215b8691318fbaade3804ff2b84672e408f4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Example 4: a second key that can spend after 52560 blocks",
+   "descriptors": [
+    "mr({pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)),and_v(v:pk(secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb)),older(52560))})"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "5220bd58cac635f53fb86d0eca3eea13cd8eb8d71b9b14b9e89052be2ba7d6e229b7",
+     "merkleRoot": "bd58cac635f53fb86d0eca3eea13cd8eb8d71b9b14b9e89052be2ba7d6e229b7",
+     "leaves": [
+      {
+       "script": "43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac",
+       "leafHash": "3f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4",
+       "controlBlock": "c2220d5cfe08caecef5b4462b5b831c2d7e83c23483d0af328b889567388c3afd5"
+      },
+      {
+       "script": "43020ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cbad0350cd00b2",
+       "leafHash": "220d5cfe08caecef5b4462b5b831c2d7e83c23483d0af328b889567388c3afd5",
+       "controlBlock": "c23f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Type 0x01, a secp256k1 key: x-only, compressed with either parity, private, and with an origin",
+   "descriptors": [
+    "mr(pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))",
+    "mr(pk(02a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))",
+    "mr(pk(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))",
+    "mr(pk(L4rK1yDtCWekvXuE6oXD9jCYfFNV2cWRpVuPLBcCU2z8TrisoyY1))",
+    "mr(pk([deadbeef/0h/0h/0h]a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "522050c6c8987df991c8a3abe057f15be745dadf1f12698f08ef45186a2532b211c5",
+     "merkleRoot": "50c6c8987df991c8a3abe057f15be745dadf1f12698f08ef45186a2532b211c5",
+     "leaves": [
+      {
+       "script": "2101a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bdac",
+       "leafHash": "50c6c8987df991c8a3abe057f15be745dadf1f12698f08ef45186a2532b211c5",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Type 0x02, a secp521r1 key, with and without an origin",
+   "descriptors": [
+    "mr(pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))",
+    "mr(pk(secp521r1([deadbeef/0h/0h/0h]0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))",
+    "mr(pk(secp521r1([deadbeef/0'/0'/0']0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))",
+    "mr(pk(secp521r1([deadbeef]0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "52203f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4",
+     "merkleRoot": "3f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4",
+     "leaves": [
+      {
+       "script": "43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac",
+       "leafHash": "3f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Type 0x40, a SHRINCS key, with and without an origin",
+   "descriptors": [
+    "mr(pk(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))",
+    "mr(pk(shrincs([deadbeef/0h/0h/0h]04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))",
+    "mr(pk(shrincs([deadbeef/0'/0'/0']04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))",
+    "mr(pk(shrincs([deadbeef]04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "52205d5e685a93ed5b690d035e61f0144a183b705d9bbaa2202a18dfad354e09a3fd",
+     "merkleRoot": "5d5e685a93ed5b690d035e61f0144a183b705d9bbaa2202a18dfad354e09a3fd",
+     "leaves": [
+      {
+       "script": "314004040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77ac",
+       "leafHash": "5d5e685a93ed5b690d035e61f0144a183b705d9bbaa2202a18dfad354e09a3fd",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Type 0x03, secp256k1 and secp521r1, in both orders. OP_PUSHDATA1 pushes it, as every hybrid key",
+   "descriptors": [
+    "mr(pk(hybrid(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))",
+    "mr(pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "522031c9f31dde1d97943ee5d8a0fac3467851e94e72e67349a48c230473dee4b112",
+     "merkleRoot": "31c9f31dde1d97943ee5d8a0fac3467851e94e72e67349a48c230473dee4b112",
+     "leaves": [
+      {
+       "script": "4c6303a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac",
+       "leafHash": "31c9f31dde1d97943ee5d8a0fac3467851e94e72e67349a48c230473dee4b112",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Type 0x41, secp256k1 and SHRINCS, in both orders",
+   "descriptors": [
+    "mr(pk(hybrid(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))))",
+    "mr(pk(hybrid(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "52202ec1c426689175b01706590207c189284a9f68639560b1fcd367acf4cfd83615",
+     "merkleRoot": "2ec1c426689175b01706590207c189284a9f68639560b1fcd367acf4cfd83615",
+     "leaves": [
+      {
+       "script": "4c5141a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77ac",
+       "leafHash": "2ec1c426689175b01706590207c189284a9f68639560b1fcd367acf4cfd83615",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Type 0x42, secp521r1 and SHRINCS, in both orders",
+   "descriptors": [
+    "mr(pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))))",
+    "mr(pk(hybrid(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "5220fd22d3853b639f86d3b016c265319644bad7e81e078ffca4f7ce48c1205d1b1f",
+     "merkleRoot": "fd22d3853b639f86d3b016c265319644bad7e81e078ffca4f7ce48c1205d1b1f",
+     "leaves": [
+      {
+       "script": "4c73420b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e204040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77ac",
+       "leafHash": "fd22d3853b639f86d3b016c265319644bad7e81e078ffca4f7ce48c1205d1b1f",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Type 0x43, all three, in every order, and with an origin for each key",
+   "descriptors": [
+    "mr(pk(hybrid(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))))",
+    "mr(pk(hybrid(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))",
+    "mr(pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))))",
+    "mr(pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)))",
+    "mr(pk(hybrid(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))",
+    "mr(pk(hybrid(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)))",
+    "mr(pk(hybrid([deadbeef/0h/0h/0h]a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,secp521r1([deadbeef/0h/0h/0h]0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs([deadbeef/0h/0h/0h]04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "52205a0ec468466da289db7b1c5ab21fa65600128f1b4d42c238c0d8402cba376dc5",
+     "merkleRoot": "5a0ec468466da289db7b1c5ab21fa65600128f1b4d42c238c0d8402cba376dc5",
+     "leaves": [
+      {
+       "script": "4c9343a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e204040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77ac",
+       "leafHash": "5a0ec468466da289db7b1c5ab21fa65600128f1b4d42c238c0d8402cba376dc5",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "The four first bytes of a secp521r1 public key: 08, 09, 0a and 0b",
+   "descriptors": [
+    "mr(multi_a(1,secp521r1(08af56725e61c492aad4b5387e3a4d1a3cfbcd9965ea1017daea2f33535aaf283c97f192f7d79e5b77a959b45aa01c784bcc460476e1aff2ff183475319940092c4a),secp521r1(0965d1e63e89f2b9cac1fa3c8b967eef26b30ca11f27aa4b05a67778f5c21c33b31e9e982508b4975deb0e1f0d0620ad3967894a30c34c33abe5d64a44c1a7adca5f),secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb),secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "52204fe655f273cf3a2f4538866314311b9fe85e76dca5296676f86aed283cdc20cc",
+     "merkleRoot": "4fe655f273cf3a2f4538866314311b9fe85e76dca5296676f86aed283cdc20cc",
+     "leaves": [
+      {
+       "script": "430208af56725e61c492aad4b5387e3a4d1a3cfbcd9965ea1017daea2f33535aaf283c97f192f7d79e5b77a959b45aa01c784bcc460476e1aff2ff183475319940092c4aac43020965d1e63e89f2b9cac1fa3c8b967eef26b30ca11f27aa4b05a67778f5c21c33b31e9e982508b4975deb0e1f0d0620ad3967894a30c34c33abe5d64a44c1a7adca5fba43020ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cbba43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ba519c",
+       "leafHash": "4fe655f273cf3a2f4538866314311b9fe85e76dca5296676f86aed283cdc20cc",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "sortedmulti_a() sorts by the type byte first: 01, 02, 03, then 40. Without it, the SHRINCS key would come first and the secp256k1 key last",
+   "descriptors": [
+    "mr(sortedmulti_a(2,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),hybrid(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0,secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb)),secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))",
+    "mr(sortedmulti_a(2,a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),hybrid(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0,secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb)),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "5220190dcf675bd8353b3dee134644131fe35bdcefeb2e3208650346099398073238",
+     "merkleRoot": "190dcf675bd8353b3dee134644131fe35bdcefeb2e3208650346099398073238",
+     "leaves": [
+      {
+       "script": "2101a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bdac43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ba4c6303669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd00ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cbba314004040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77ba529c",
+       "leafHash": "190dcf675bd8353b3dee134644131fe35bdcefeb2e3208650346099398073238",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "multi_a() with the same keys keeps the order of the descriptor",
+   "descriptors": [
+    "mr(multi_a(2,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),hybrid(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0,secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb)),secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "52202d01c827973b6713ad57a4faab75d3f8fe78453a20e29ece59e706de097ec277",
+     "merkleRoot": "2d01c827973b6713ad57a4faab75d3f8fe78453a20e29ece59e706de097ec277",
+     "leaves": [
+      {
+       "script": "314004040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77ac4c6303669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd00ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cbba43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ba2101a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bdba529c",
+       "leafHash": "2d01c827973b6713ad57a4faab75d3f8fe78453a20e29ece59e706de097ec277",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "pkh() hashes the type byte with the key",
+   "descriptors": [
+    "mr(and_v(v:pkh(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))),older(144)))",
+    "mr(and_v(v:pkh(hybrid(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))),older(144)))"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "5220d248132c267c463d8ba83fd5a67cb293ae120a3185effae6374dbe9a4c588e9e",
+     "merkleRoot": "d248132c267c463d8ba83fd5a67cb293ae120a3185effae6374dbe9a4c588e9e",
+     "leaves": [
+      {
+       "script": "76a914024eb207fcf404d9627a9ce0bcca0aaf7ac1951d88ad029000b2",
+       "leafHash": "d248132c267c463d8ba83fd5a67cb293ae120a3185effae6374dbe9a4c588e9e",
+       "controlBlock": "c2"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "Example 1 with its leaves swapped: the same script",
+   "descriptors": [
+    "mr({pk(hybrid(secp521r1(0ae885ae400c9674eeca8cf31f686419a33138db4aae8a20067d62c94d600bb2a48d989aa95f9615d4e5bacdc044e179803072f8f133e115d25e96c556e469bd8ad3),shrincs(070707070707070707070707070707078f9cfacfb90b2ea5149f3447f421e53d401f6beafbcdb939b6ed4bfd3fbd154d))),pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))})"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "522081d9c27a83823372ef10ed8698f188ab5ad05f70728881e034b280f915af931b",
+     "merkleRoot": "81d9c27a83823372ef10ed8698f188ab5ad05f70728881e034b280f915af931b",
+     "leaves": [
+      {
+       "script": "4c73420ae885ae400c9674eeca8cf31f686419a33138db4aae8a20067d62c94d600bb2a48d989aa95f9615d4e5bacdc044e179803072f8f133e115d25e96c556e469bd8ad3070707070707070707070707070707078f9cfacfb90b2ea5149f3447f421e53d401f6beafbcdb939b6ed4bfd3fbd154dac",
+       "leafHash": "ae169006b7981d66433cef32ceabd42ac416f796f963aa92736359221895532d",
+       "controlBlock": "c23f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4"
+      },
+      {
+       "script": "43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac",
+       "leafHash": "3f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a4",
+       "controlBlock": "c2ae169006b7981d66433cef32ceabd42ac416f796f963aa92736359221895532d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "A tree with eight leaves, at depths 1 to 7",
+   "descriptors": [
+    "mr({{pk(secp521r1(09294fe67bd435cb127f9a99ad0ddf48d246751d948d79a61e6aaf3af5d435c4898210f09208090c856dd0724b426f17c4d107396cbb4674d24bd5b118f0a94f3ded)),{{pk(secp521r1(0af84ddd01a292b7561d547444fb12f7ebc1a2413d138f1afa86a1d00f4c9c88a8d0b7921ba959d53e50b37159631d519570f39e79c98cb06a561e73ad7b70970d02)),{{pk(secp521r1(09fdaff40752216d8b789e04e66e7efdc5120d4cf1a5cbf0f5f8a32196a2a348cbdc64afa6a061a19cf486101a2d5d6723ef7c7d038b56664234863b1e4ee8ef6548)),{pk(secp521r1(09aa6094013cdf0070912932960958f8773614d22ae5cf80d41642fe5ff85ab4f92449fe219b60d830bd80c17d084ac693a20c8cd47b96c15ca4432567b8fe6e73c6)),pk(secp521r1(097168796b0cd370bc9928f1b025b7d2ea8d5bd31247d7452e1e3807e7c411a292840e89fe90dad488468d8a8265b0e9ea8bca8cca84455672c5a59641db555103a3))}},pk(secp521r1(0bb8de7a5d99eec589fb1f4f8d823686998ccf7dd0af8ddd28674e4a2200a4a5d0907752b5480cba7dfabf89cc3bed97943409a5424c9100fbf4c349c30405ca6236))}},pk(secp521r1(0ac7e9d2c3de7c1e26f2acd67f14e4a8fb65ec1e6a0c4321c1c32d49df0fad602de11998b1e4d7d3c0cca79fca3b26b3acae7c538f01d87a93d958db20c9836e74df))}},pk(secp521r1(0971d1aea859f83a931a46b9aecaf68a61d8fba38c7cee6175fd656a0706d77eac97a69eab5446dde744a549fb62a4f87a32c1367a23088b9837adbea27c1af80243))})"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "52200b6762fc1a5c33c6015a81553556f42dc75892a64ff2fcc0ecf52428ecc90469",
+     "merkleRoot": "0b6762fc1a5c33c6015a81553556f42dc75892a64ff2fcc0ecf52428ecc90469",
+     "leaves": [
+      {
+       "script": "430209294fe67bd435cb127f9a99ad0ddf48d246751d948d79a61e6aaf3af5d435c4898210f09208090c856dd0724b426f17c4d107396cbb4674d24bd5b118f0a94f3dedac",
+       "leafHash": "f7b9a2c079c47f1869b7b674b850da7f654e4e5d5467f1759ebe7a4a55fc33c4",
+       "controlBlock": "c27efa768884b96adb5f9581fc484ca964435be59c0b0e2ce48f45b1a8564320f9c44a36fc6e047846e1800859caf94a466ccae3362e9f6f9e09c37a22ff2d3892"
+      },
+      {
+       "script": "43020af84ddd01a292b7561d547444fb12f7ebc1a2413d138f1afa86a1d00f4c9c88a8d0b7921ba959d53e50b37159631d519570f39e79c98cb06a561e73ad7b70970d02ac",
+       "leafHash": "9467007c00aebab0c155e7384d9d38d653b7b619f37be4cdf9c88828cc0eabec",
+       "controlBlock": "c251a0f958d2aeadef921402460cd21a60477d33003a9e1d72c29b8e2fa669c1b8caa75f851c68af2b3f07fa2e5055c0f3809fae31df5acd20fa5af1e6e039a7bcf7b9a2c079c47f1869b7b674b850da7f654e4e5d5467f1759ebe7a4a55fc33c4c44a36fc6e047846e1800859caf94a466ccae3362e9f6f9e09c37a22ff2d3892"
+      },
+      {
+       "script": "430209fdaff40752216d8b789e04e66e7efdc5120d4cf1a5cbf0f5f8a32196a2a348cbdc64afa6a061a19cf486101a2d5d6723ef7c7d038b56664234863b1e4ee8ef6548ac",
+       "leafHash": "235fded9ee38a281fcbbcaf9bd8337468b73f05b8b90836ad1ecc0a5764a5a0d",
+       "controlBlock": "c22ddcef6792f3f866e79ecc7a5d66cea43d1b6b27dafa49f7bdfda70919fb4e4f09e44e2d9e2a11dfa3f9e4022ab0a1c50fad40085e82b16491a5e766108651409467007c00aebab0c155e7384d9d38d653b7b619f37be4cdf9c88828cc0eabeccaa75f851c68af2b3f07fa2e5055c0f3809fae31df5acd20fa5af1e6e039a7bcf7b9a2c079c47f1869b7b674b850da7f654e4e5d5467f1759ebe7a4a55fc33c4c44a36fc6e047846e1800859caf94a466ccae3362e9f6f9e09c37a22ff2d3892"
+      },
+      {
+       "script": "430209aa6094013cdf0070912932960958f8773614d22ae5cf80d41642fe5ff85ab4f92449fe219b60d830bd80c17d084ac693a20c8cd47b96c15ca4432567b8fe6e73c6ac",
+       "leafHash": "80e6aa909a9640dd4cb218e54712a2115c22f571a07deae76fe5539f71dd1855",
+       "controlBlock": "c298e08164aac956823c3120064c7fb7361b703f014ab27e029c4245db253e010d235fded9ee38a281fcbbcaf9bd8337468b73f05b8b90836ad1ecc0a5764a5a0d09e44e2d9e2a11dfa3f9e4022ab0a1c50fad40085e82b16491a5e766108651409467007c00aebab0c155e7384d9d38d653b7b619f37be4cdf9c88828cc0eabeccaa75f851c68af2b3f07fa2e5055c0f3809fae31df5acd20fa5af1e6e039a7bcf7b9a2c079c47f1869b7b674b850da7f654e4e5d5467f1759ebe7a4a55fc33c4c44a36fc6e047846e1800859caf94a466ccae3362e9f6f9e09c37a22ff2d3892"
+      },
+      {
+       "script": "4302097168796b0cd370bc9928f1b025b7d2ea8d5bd31247d7452e1e3807e7c411a292840e89fe90dad488468d8a8265b0e9ea8bca8cca84455672c5a59641db555103a3ac",
+       "leafHash": "98e08164aac956823c3120064c7fb7361b703f014ab27e029c4245db253e010d",
+       "controlBlock": "c280e6aa909a9640dd4cb218e54712a2115c22f571a07deae76fe5539f71dd1855235fded9ee38a281fcbbcaf9bd8337468b73f05b8b90836ad1ecc0a5764a5a0d09e44e2d9e2a11dfa3f9e4022ab0a1c50fad40085e82b16491a5e766108651409467007c00aebab0c155e7384d9d38d653b7b619f37be4cdf9c88828cc0eabeccaa75f851c68af2b3f07fa2e5055c0f3809fae31df5acd20fa5af1e6e039a7bcf7b9a2c079c47f1869b7b674b850da7f654e4e5d5467f1759ebe7a4a55fc33c4c44a36fc6e047846e1800859caf94a466ccae3362e9f6f9e09c37a22ff2d3892"
+      },
+      {
+       "script": "43020bb8de7a5d99eec589fb1f4f8d823686998ccf7dd0af8ddd28674e4a2200a4a5d0907752b5480cba7dfabf89cc3bed97943409a5424c9100fbf4c349c30405ca6236ac",
+       "leafHash": "09e44e2d9e2a11dfa3f9e4022ab0a1c50fad40085e82b16491a5e76610865140",
+       "controlBlock": "c25af59671246c946d8cc66c6d99f037899ac4501b0568e3a1daf92526643c008a9467007c00aebab0c155e7384d9d38d653b7b619f37be4cdf9c88828cc0eabeccaa75f851c68af2b3f07fa2e5055c0f3809fae31df5acd20fa5af1e6e039a7bcf7b9a2c079c47f1869b7b674b850da7f654e4e5d5467f1759ebe7a4a55fc33c4c44a36fc6e047846e1800859caf94a466ccae3362e9f6f9e09c37a22ff2d3892"
+      },
+      {
+       "script": "43020ac7e9d2c3de7c1e26f2acd67f14e4a8fb65ec1e6a0c4321c1c32d49df0fad602de11998b1e4d7d3c0cca79fca3b26b3acae7c538f01d87a93d958db20c9836e74dfac",
+       "leafHash": "caa75f851c68af2b3f07fa2e5055c0f3809fae31df5acd20fa5af1e6e039a7bc",
+       "controlBlock": "c289f051cac0219af898fca9d7bb397124058261bb9dd2775904219d19facfa498f7b9a2c079c47f1869b7b674b850da7f654e4e5d5467f1759ebe7a4a55fc33c4c44a36fc6e047846e1800859caf94a466ccae3362e9f6f9e09c37a22ff2d3892"
+      },
+      {
+       "script": "43020971d1aea859f83a931a46b9aecaf68a61d8fba38c7cee6175fd656a0706d77eac97a69eab5446dde744a549fb62a4f87a32c1367a23088b9837adbea27c1af80243ac",
+       "leafHash": "c44a36fc6e047846e1800859caf94a466ccae3362e9f6f9e09c37a22ff2d3892",
+       "controlBlock": "c28372e5f706f3c466e63e1cbc8d292c84656fb7d75997a991f0208c5037bb610d"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "comment": "A hardened range in one leaf and an unhardened one in the other",
+   "descriptors": [
+    "mr({pk(xprvA1RpRA33e1JQ7ifknakTFpgNXPmW2YvmhqLQYMmrj4xJXXWYpDPS3xz7iAxn8L39njGVyuoseXzU6rcxFLJ8HFsTjSyQbLYnMpCqE2VbFWc/2h/*h),pk(hybrid(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/1/*,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))})",
+    "mr({pk(xprvA1RpRA33e1JQ7ifknakTFpgNXPmW2YvmhqLQYMmrj4xJXXWYpDPS3xz7iAxn8L39njGVyuoseXzU6rcxFLJ8HFsTjSyQbLYnMpCqE2VbFWc/2'/*'),pk(hybrid(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/1/*,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))})"
+   ],
+   "outputs": [
+    {
+     "scriptPubKey": "5220d368e616ddaed1ed36440bd6de8b5d2d02165a1b7b0bbfbb2f3d288421cc969a",
+     "merkleRoot": "d368e616ddaed1ed36440bd6de8b5d2d02165a1b7b0bbfbb2f3d288421cc969a",
+     "leaves": [
+      {
+       "script": "2101b5534b7cb9f2a655f19f0bd8c7813c2d87d66370f619c1b9a2590f967888267fac",
+       "leafHash": "208d2b531dd9f57ab729f3cfbb536e1b1ca2b3cc482bb54738435dbc2e4fc5dd",
+       "controlBlock": "c2b38f131158611943e1953e0849319a535b75edfef0ed3bec17be81ef012003ef"
+      },
+      {
+       "script": "4c6303095e95d8c50ae3f3fea93fa8e983f710489f60ff681a658c06eba64622c824b10b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac",
+       "leafHash": "b38f131158611943e1953e0849319a535b75edfef0ed3bec17be81ef012003ef",
+       "controlBlock": "c2208d2b531dd9f57ab729f3cfbb536e1b1ca2b3cc482bb54738435dbc2e4fc5dd"
+      }
+     ]
+    },
+    {
+     "scriptPubKey": "5220d29925f50b47cb020c3d63b6688c1aecbeef897726c07b7888b8ab6205575aeb",
+     "merkleRoot": "d29925f50b47cb020c3d63b6688c1aecbeef897726c07b7888b8ab6205575aeb",
+     "leaves": [
+      {
+       "script": "21019460cf9bc050a5982ebc9e6675889a5602fe213b941a37cd7e4ce91bc9993f02ac",
+       "leafHash": "d26072e780c07dd5c1aad62a3a714665339bffe67cd81979e049a7a6543131ce",
+       "controlBlock": "c258cae9925c98c5c2920889763858defbae24cc987f9d360475529e8338f86d09"
+      },
+      {
+       "script": "4c63037512d6bd74e24eeb1ad752d5be800adc5886ded11c5293a9a701db83658b526a0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac",
+       "leafHash": "58cae9925c98c5c2920889763858defbae24cc987f9d360475529e8338f86d09",
+       "controlBlock": "c2d26072e780c07dd5c1aad62a3a714665339bffe67cd81979e049a7a6543131ce"
+      }
+     ]
+    },
+    {
+     "scriptPubKey": "5220f8536b08ed542ad278615c24b83952994dbfb0deff5d6a603a6442f8e418d681",
+     "merkleRoot": "f8536b08ed542ad278615c24b83952994dbfb0deff5d6a603a6442f8e418d681",
+     "leaves": [
+      {
+       "script": "21017d1cbe8aec16a500229a1e68cf341599fc173ddaa9d8bb77cb86f13662b1dfe2ac",
+       "leafHash": "d89ef9c1cd5b37abe3efd24a4ebfd5b4c402105922d2c837e3c8ebf5345cb2e7",
+       "controlBlock": "c2b764a5a54f7cbcdb01929083927ceaebf245362e4b4f5241aca03bc6b71af5c2"
+      },
+      {
+       "script": "4c6303cc9fd211dc0a1c8bb7a106ff831be0e253bc992f21d08fb8a6fd43fae51b9b890b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac",
+       "leafHash": "b764a5a54f7cbcdb01929083927ceaebf245362e4b4f5241aca03bc6b71af5c2",
+       "controlBlock": "c2d89ef9c1cd5b37abe3efd24a4ebfd5b4c402105922d2c837e3c8ebf5345cb2e7"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "invalid": [
+  {
+   "comment": "mr() in sh()",
+   "rule": "can only be used as a top level expression",
+   "descriptor": "sh(mr(pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))"
+  },
+  {
+   "comment": "mr() in wsh()",
+   "rule": "can only be used as a top level expression",
+   "descriptor": "wsh(mr(pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))"
+  },
+  {
+   "comment": "mr() in a tr() tree",
+   "rule": "can only be used as a top level expression",
+   "descriptor": "tr(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,mr(pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))"
+  },
+  {
+   "comment": "mr() in mr()",
+   "rule": "can only be used as a top level expression",
+   "descriptor": "mr(mr(pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))"
+  },
+  {
+   "comment": "No tree",
+   "rule": "It takes a single tree expression, as defined in BIP 386",
+   "descriptor": "mr()"
+  },
+  {
+   "comment": "Two trees without braces",
+   "rule": "It takes a single tree expression, as defined in BIP 386",
+   "descriptor": "mr(pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)),pk(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))"
+  },
+  {
+   "comment": "An internal key before the tree, as in tr()",
+   "rule": "It takes a single tree expression, as defined in BIP 386",
+   "descriptor": "mr(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))"
+  },
+  {
+   "comment": "A key instead of a tree",
+   "rule": "It takes a single tree expression, as defined in BIP 386",
+   "descriptor": "mr(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))"
+  },
+  {
+   "comment": "Braces with one tree",
+   "rule": "It takes a single tree expression, as defined in BIP 386",
+   "descriptor": "mr({pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))})"
+  },
+  {
+   "comment": "Braces with three trees",
+   "rule": "It takes a single tree expression, as defined in BIP 386",
+   "descriptor": "mr({pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)),pk(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)),pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))})"
+  },
+  {
+   "comment": "A secp521r1 key that is one byte short",
+   "rule": "HEX must be 132 hex characters that encode a valid public key",
+   "descriptor": "mr(pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92)))"
+  },
+  {
+   "comment": "A secp521r1 key with its type byte",
+   "rule": "HEX must be 132 hex characters that encode a valid public key",
+   "descriptor": "mr(pk(secp521r1(020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))"
+  },
+  {
+   "comment": "A secp521r1 key whose point isn't on the curve",
+   "rule": "HEX must be 132 hex characters that encode a valid public key",
+   "descriptor": "mr(pk(secp521r1(080000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005)))"
+  },
+  {
+   "comment": "A secp521r1 key whose x coordinate is the prime of the field",
+   "rule": "HEX must be 132 hex characters that encode a valid public key",
+   "descriptor": "mr(pk(secp521r1(09ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff)))"
+  },
+  {
+   "comment": "A secp521r1 key with the first byte of a secret key",
+   "rule": "HEX must be 132 hex characters that encode a valid public key",
+   "descriptor": "mr(pk(secp521r1(101309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))"
+  },
+  {
+   "comment": "A SHRINCS key that is one byte short",
+   "rule": "it must be 96 hex characters",
+   "descriptor": "mr(pk(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be)))"
+  },
+  {
+   "comment": "A SHRINCS key with its type byte",
+   "rule": "it must be 96 hex characters",
+   "descriptor": "mr(pk(shrincs(4004040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))"
+  },
+  {
+   "comment": "An origin with a short fingerprint",
+   "rule": "It has the format of BIP 380",
+   "descriptor": "mr(pk(shrincs([deadbef/0h]04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))"
+  },
+  {
+   "comment": "An origin with a trailing slash",
+   "rule": "It has the format of BIP 380",
+   "descriptor": "mr(pk(secp521r1([deadbeef/0h/]0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))"
+  },
+  {
+   "comment": "hybrid() of one key",
+   "rule": "hybrid() takes two or three keys",
+   "descriptor": "mr(pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2))))"
+  },
+  {
+   "comment": "hybrid() of two secp256k1 keys",
+   "rule": "at most one KEY, one secp521r1() and one shrincs()",
+   "descriptor": "mr(pk(hybrid(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)))"
+  },
+  {
+   "comment": "hybrid() of two secp521r1 keys",
+   "rule": "at most one KEY, one secp521r1() and one shrincs()",
+   "descriptor": "mr(pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb))))"
+  },
+  {
+   "comment": "hybrid() of two SHRINCS keys and another key",
+   "rule": "at most one KEY, one secp521r1() and one shrincs()",
+   "descriptor": "mr(pk(hybrid(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(050505050505050505050505050505051674513d6c5f65b998ee02851851b1c8f03bd8fb18d2f6006792109494b25e4f))))"
+  },
+  {
+   "comment": "hybrid() in hybrid()",
+   "rule": "at most one KEY, one secp521r1() and one shrincs()",
+   "descriptor": "mr(pk(hybrid(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))))"
+  },
+  {
+   "comment": "secp521r1() in a tr() tree",
+   "rule": "The three new key expressions can only be used inside mr()",
+   "descriptor": "tr(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd,pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))"
+  },
+  {
+   "comment": "shrincs() in a top level pk()",
+   "rule": "The three new key expressions can only be used inside mr()",
+   "descriptor": "pk(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))"
+  },
+  {
+   "comment": "hybrid() in wsh()",
+   "rule": "The three new key expressions can only be used inside mr()",
+   "descriptor": "wsh(pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))))"
+  },
+  {
+   "comment": "An origin before secp521r1()",
+   "rule": "Key origin information can't come before them",
+   "descriptor": "mr(pk([deadbeef/0h/0h/0h]secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)))"
+  },
+  {
+   "comment": "An origin before shrincs()",
+   "rule": "Key origin information can't come before them",
+   "descriptor": "mr(pk([deadbeef/0h/0h/0h]shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)))"
+  },
+  {
+   "comment": "An origin before hybrid()",
+   "rule": "Key origin information can't come before them",
+   "descriptor": "mr(pk([deadbeef/0h/0h/0h]hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))))"
+  },
+  {
+   "comment": "A derivation step after secp521r1()",
+   "rule": "derivation steps and /* can't come after them",
+   "descriptor": "mr(pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)/0))"
+  },
+  {
+   "comment": "/* after shrincs()",
+   "rule": "derivation steps and /* can't come after them",
+   "descriptor": "mr(pk(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77)/*))"
+  },
+  {
+   "comment": "Derivation steps and /* after hybrid()",
+   "rule": "derivation steps and /* can't come after them",
+   "descriptor": "mr(pk(hybrid(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))/0/*))"
+  },
+  {
+   "comment": "/* after the hex of a SHRINCS key",
+   "rule": "it must be 96 hex characters",
+   "descriptor": "mr(pk(shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77/*)))"
+  },
+  {
+   "comment": "An uncompressed public key",
+   "rule": "It must only create x-only public keys, with the same rules as in tr() expressions",
+   "descriptor": "mr(pk(04a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd5b8dec5235a0fa8722476c7709c02559e3aa73aa03918ba2d492eea75abea235))"
+  },
+  {
+   "comment": "An uncompressed private key",
+   "rule": "It must only create x-only public keys, with the same rules as in tr() expressions",
+   "descriptor": "mr(pk(5KYZdUEo39z3FPrtuX2QbbwGnNP5zTd7yyr2SC1j299sBCnWjss))"
+  },
+  {
+   "comment": "A secp256k1 key whose point isn't on the curve",
+   "rule": "It must only create x-only public keys, with the same rules as in tr() expressions",
+   "descriptor": "mr(pk(0000000000000000000000000000000000000000000000000000000000000005))"
+  },
+  {
+   "comment": "An uncompressed public key in hybrid()",
+   "rule": "A KEY inside a hybrid() follows the same rules as in the rest of the tree",
+   "descriptor": "mr(pk(hybrid(04a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd5b8dec5235a0fa8722476c7709c02559e3aa73aa03918ba2d492eea75abea235,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77))))"
+  }
+ ],
+ "spends": [
+  {
+   "comment": "Example 1, index 0, leaf 0",
+   "descriptor": "mr({pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)),pk(hybrid(secp521r1(0ae885ae400c9674eeca8cf31f686419a33138db4aae8a20067d62c94d600bb2a48d989aa95f9615d4e5bacdc044e179803072f8f133e115d25e96c556e469bd8ad3),shrincs(070707070707070707070707070707078f9cfacfb90b2ea5149f3447f421e53d401f6beafbcdb939b6ed4bfd3fbd154d)))})",
+   "index": 0,
+   "leaf": 0,
+   "utxoSpent": {
+    "scriptPubKey": "522081d9c27a83823372ef10ed8698f188ab5ad05f70728881e034b280f915af931b",
+    "amountSats": 100000
+   },
+   "tx": "02000000000101c57d9b2389bcc412d438b7709ed7f4f146ccf8ab994ffcb81ceaaf8d8339a8f40100000000ffffffff01905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c103841ddf801fdf1558d40ba5ea17f64ec3904d01af2d23fc3f00d9a8a6b3a6187ca50ebb1145fd89d5ed4bac8834f153393ae05a64d9e7900fc48d056f8633bc4d8aa94fe2fe298837f2e2cb376232ba0a528419c43aef4415079a0aa72c68b20bd7d96fd9d3103e754ad7a2d2773f0d6ca6e62274af0ef591aaf0541a47bfbea0c6f42c3b014543020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac21c2ae169006b7981d66433cef32ceabd42ac416f796f963aa92736359221895532d00000000"
+  },
+  {
+   "comment": "Example 1, index 0, leaf 1",
+   "descriptor": "mr({pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)),pk(hybrid(secp521r1(0ae885ae400c9674eeca8cf31f686419a33138db4aae8a20067d62c94d600bb2a48d989aa95f9615d4e5bacdc044e179803072f8f133e115d25e96c556e469bd8ad3),shrincs(070707070707070707070707070707078f9cfacfb90b2ea5149f3447f421e53d401f6beafbcdb939b6ed4bfd3fbd154d)))})",
+   "index": 0,
+   "leaf": 1,
+   "utxoSpent": {
+    "scriptPubKey": "522081d9c27a83823372ef10ed8698f188ab5ad05f70728881e034b280f915af931b",
+    "amountSats": 100000
+   },
+   "tx": "02000000000101a98c865ba657be5001b5f81bba586573dd869112ea4017b820852209d845e28e0100000000ffffffff01905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c103fda8021b2fd2db8fe5ea6d5e965fca7551bac19a0de711007218548fed3b475ed40298702dddd18415ad713c6b77f5993f335fb50ceec2485d5b833dbccf976f3371bc8275157fbf3483479e12b8d61f41b82d4b0acd0d73db2c8060f3e1d16784a9c7f6be5fd653e6f62c73c0faa4f533c165e34841825d23f759209d925e3459030700a37efe0a5049ba3ef07b61559c7f77a1f40dc001006388945f9e65515b1909da33c3d897622b1a08a3f5094545ec14f961bd20fb523777c453f9875fc71265c96a618bb75136a38b681cc2a9beb1fbf05e7a9637f5c9df3dad0fffcc742c3ce774fa22d6af42d6087a6b475613359e5aa5900c10ed0a4fd0e84b06fdea072a3811c18c8bbbc8b83143831d7b43a6121ae9598b4d7ae669669afafca1a939158407d84ee7d4eaec5a0bbc05e9436b06f3f93b1c5ee784c7ac21b33a02059af9898721e1d5e349d9d9b4ec5639c06a87f416188027b17e8d0d232a33abcbe425f42b2b6ebdf5fa966c1e84071df522d944c3a0f267e9c1a9d64b22dbd140b098636d0222c3d21bfe556add6d7d9de170199ac683b8af9e95f7366016b69dd4b040e18a0d42dba90ac23118b160b1facdea433f0ea0cda9c6803e246f80b10efd2187b04d6dcf0e0310b9b524c81a4bcc413c46c389709055af6c9a02b1ba22f804b935dfffb8de7ebd924950988385c447186b49960b6e886e7fc2234836361437468fdc1497d9436a447806f8d41f2001426c5305c9d01e5f7ed702f31108a4f4b93c9a4fea2cb092fccf2d0314f13da3f73d5f308caf32970c1457b9c47cc5b4b6a4f058c38f0800f94cb152491abc043c4a779504758f0d34f012413137dc4d20a10143ed9c5fe1ef0c5917d7688050f940a36278ea1f1430bc487c681830ec8f836ae4312fd0d4aaeccf646d1b2cb89c76556e0866d9ad5af7be1b6bc5f0886361dc05c4d601764c73420ae885ae400c9674eeca8cf31f686419a33138db4aae8a20067d62c94d600bb2a48d989aa95f9615d4e5bacdc044e179803072f8f133e115d25e96c556e469bd8ad3070707070707070707070707070707078f9cfacfb90b2ea5149f3447f421e53d401f6beafbcdb939b6ed4bfd3fbd154dac21c23f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a400000000"
+  },
+  {
+   "comment": "Example 2, index 0, leaf 0",
+   "descriptor": "mr(pk(hybrid(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/0/*,shrincs(080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9))))",
+   "index": 0,
+   "leaf": 0,
+   "utxoSpent": {
+    "scriptPubKey": "52207f545cae69e29f433074816f978e7da3fae503fd8702882ea84bee52d96165af",
+    "amountSats": 100000
+   },
+   "tx": "0200000000010106e6709eca6cd542eafce809ae2d41d8f4edf5c9cc20963c7fb22e6e763620960100000000ffffffff01905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c103fd6502c9eb8f9a614de305a47f599cba5dee9eccc3adabbe197734dead686aeaf5b3ce623832703d0d0470b39ce3db47746def7f12898a344c3788089548ec74697331fee352bd9bc80b428ccbfcca7307f500fc01000240e8b72c4196ec3c7b54db88bdf6d849bdd73de3cee6289c384f5cb8bb4f7182987c202b6a86430d6ee431a9c9b16fa76e7e994cd39507805739ec6add30129936c45b38de30f2b3892cb7248494bf73090efe6914fce421995f61bed70c91618a41ce42e8d11fd9c3a0d6dfa4469b816e85679ccda59f11816445aa6c64d9a4e7481074dceb881b3a90d9ba83c579c86149941011f6d810b0d492121b922516e6df8b0684a6ebcbc6abdb2622b057f5324d7eae7b005ed4518d169dc3fc38b05e07a967326c8beabccfee3aa0fdbc9ac1bb8e08c57aca69b8ddfa425703728599c0da9a768f48c503a35c36687d23d890a4678fd6c4ec17eadc49dda0631178eacfceb7498aa8040eaa9745a0fe58941a94de0e222b6600b4b1b84a5f7f8dd85e4893d120786a6abee3a662ab7252e7b9e9175b0f60d2f7ffe32c6846de48e02bd6cc83639ba70c55e20f277a04bddd55c38b76c32ab6cc44e812c779d61fc7bbc3e557ca6f6a135f74a647657ec11cab779e1caa5cd9746255ffcc1f33b7e253d25508299975b4a07a69ad2208e7b9284ff8ffd13a6e9097e0fc184febed52f077bceb695d8945195d2965532907deabca4ca229f33cb37e0cb68648dbea453a22018599b0f6f60eb69def23316da5f5c433e2ae57c7db174059e6f3ce724554810263b31f870a54b4f5bb71ba21c501440fb9e38a5b48c02532c4a4b585606bf7ee31e58f46c75ea2707a74b01e3701544c51418145454b87fc9ec3557478d6eadc2aea290b50f3c469b828abeb542ae8f8849d080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9ac01c200000000"
+  },
+  {
+   "comment": "Example 2, index 1, leaf 0",
+   "descriptor": "mr(pk(hybrid(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/0/*,shrincs(080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9))))",
+   "index": 1,
+   "leaf": 0,
+   "utxoSpent": {
+    "scriptPubKey": "522052429ba880e6c69320108c109da34343250fa2158cf6a39d032113754dd8efd0",
+    "amountSats": 100000
+   },
+   "tx": "02000000000101df53ee2fac367826c208a00f87de81b3aa3bfadc398270636ede65d2d49cb75e0100000000ffffffff01905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c103fd7502431b25dd3f212c7e1ad1a9b5ad5250af59469892fa1f4642bdc1d28de1793f527774c48ec1009bf15d6cec003750ad638f393bb9ba8043e37b43b05437c4efc9fd30f0bbe8a90d510b71ba1ee72885808201007c8566410b83d0acb5f046eca8b71696d6e84c57cff231116e27a1cc5e5f5c90af6c756ec767335118c5c848a4a02193610701f63a9cfcaa48c6ce684bcb44c50e9dd5ff6fde684859b4cbe3e4bdb6563bad5f9701d9c3e857dc825aa6c3985dfb54c987dc01171ef42dd4bfe6a41b753a2bf5fb10aa9fedb80c8d936acf78656e618edd765bb507ffe35aef7e731f41ff7804b7a617ed27b9f7378ab7297092a03549d16f60d4ea497e87c1d23b55b66cdf42a674b8cf99d9dd0b6a36e7d9b5bbe3ed326a58f07e1db518e2058ab10cdbf6bad1a996b065a24cb91c90e46bb2152c9ab836d2f66f5f28807fe2ed1f3ef90a16874406d274ccaf08c89e39f3cb2871ba071d1ba7164437a8a456ee7bb1e95b4af3fd22d9ba51d2ea5013f655dc98d28339ac47d51ecefad47a157d91d905cb1b15a16b91b6aac4b1e51e924154f18faadfd6ad3497238ea24c5a147d82992dc2336c40c54875bfdaf7d6320929711826057a0b91aa1f60df23d3859adb5f1572b29e91eeb82af5c4334717086dd1797db221d1e3514ae19bfcff7d9ad6c6d075980b7dff551e29dc053ed18853bc76b802b7daf6136d1c80b898a8202cec8465a358e7fb86e279b7d3498129a7c4b6218ddbeda45f9aaa1ecd95eda96e626cddcf9d79e7fe3e09366e5ac0f106b04d0047e773000a6ccbfa8c1bf008c9639d8532d38a29a4531afa00c8f7f77bbdff033e09b582e6f65b511f9ed6a9850f0a6471a7fdb69c1e4615bec8ad36730701544c5141377ad06450813b5f7e10bc94b8b662513398c2d83086f8e67349a00909a5a5a4080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9ac01c200000000"
+  },
+  {
+   "comment": "Example 2, index 2, leaf 0",
+   "descriptor": "mr(pk(hybrid(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/0/*,shrincs(080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9))))",
+   "index": 2,
+   "leaf": 0,
+   "utxoSpent": {
+    "scriptPubKey": "5220211afaa46ef276c03bbe3cc1697edc3fd349688ededd6764ca95165ad6a832fc",
+    "amountSats": 100000
+   },
+   "tx": "020000000001019da4458d726d389a14912067a1280f9241da8a1ef13829fd24a4fec60d6f00170100000000ffffffff01905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c103fd850223f94557f98f5971a7f9254bc7eb6ac33faf1dd276527b77649ed0e11f07e128115441a830e1d35b836bdd364f96c44dfb7aa2503e158217a7e34e9c15f39509fcd2ab6ea2e9e063135acd49eb9245fd70010061b161459976e6e5aff94ac55872401d755e6a325d21aa1ed33b1fa407449fa5b43498e6c8304cd461ef636a5b03892af7a77008fd1d5227f63a5f1707efa623e31d01cd7b84afbaa437a511face80e1ebc7e0b0d82d791b2f1374e448c7b142dc8c90c6bfaeff43862663472d25125f1e67b2cdc6bcd6f9f93fec0c01ab2127e1aa877dc828002cba85d1d6307f061609208e5b3de3e85266cdedd567149da54100143442cdb4d0ba55b84cc39bf9856b72bbe5a77ca270591c843bd5c8a7071e8afc48460a3d7a86c75d966749e01956af1f27db219af65ccecaa8906d035748bc7b7b1fc8c6d8a72f13a0252554b5228d5bbdbee113054fe8567da51afdde11c08da079c53e3f27196402cbcde48cfd8632081ea8cf6f0a320fb9f225ccaa52484b5f644d0b99218dcfa14abfac3d94f7d8f03e059b7babbc56d2e4613bff21315c0e66cd81a43c49a643cfecd4a399e79ac72c08d6da0492bf4f51f631f51d3ed4ff4a1e8330cb14e746aaaaf7248a2af9dd4a0dfa410003a1a1c20288e6dacc1fd89bee9f782a45a6e0d3a45940341df4a4ca456362e72f0c08f90c7aeef8e0dc877e927b886459ce1222db8ebc7bee54f177fc75e441e94b0071021b071cc272dd6314a53053196dd160a73a7c89c3dafb981b99df3f3baa18ca63a8138eaf69d69bd7a05e8f05890311cdc588a59e65e5862e56393dbbd1c67acddec3286e459f6862f969df5bf4b26e8d5fce705eb6738396b965738ebce7309c3e89330a6471a7fdb69c1e4615bec8ad36730701544c51410a862a965e930b917327d4d08e6309aeb6a4fb0970e133c8ea0d034de04cc3b0080808080808080808080808080808086a50380383fafaa6e9b3a556acaa6c0f04fbfe4032c1c1cae5a09f31cc548bb9ac01c200000000"
+  },
+  {
+   "comment": "Example 3, index 0, leaf 0",
+   "descriptor": "mr({sortedmulti_a(2,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb),secp521r1(0b20dfff4cfbff8f357f33def54a00f973cf35b9ca22dc341646fc21df7713195a1113f19717b6639c984c61e11e36d5c9992af483fcaa5b47449ef08c2cf84c9d71)),sortedmulti_a(2,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),shrincs(050505050505050505050505050505051674513d6c5f65b998ee02851851b1c8f03bd8fb18d2f6006792109494b25e4f),shrincs(06060606060606060606060606060606082284929d4d34a1e3c07786d29cd69710708b58706e4200036b23b986e24cce))})",
+   "index": 0,
+   "leaf": 0,
+   "utxoSpent": {
+    "scriptPubKey": "5220e00feee54dfcff9ec4d4b797f416751aad2c344e970f3c4389bb75223ef7fc78",
+    "amountSats": 100000
+   },
+   "tx": "02000000000101dd3b6c34ca1d454b035f6df2f8e97a58f4a128a5243b988d2545123cd6de1eda0100000000ffffffff01905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c10500841958908b85eb142905338e79e4d7f894bb18c857570a61d5a742e0137795169bceb10da4ae516b7480630e19ff835062b9e68043751a7a638f820116e1048d67908f4b32c60be4b9c82dc81f9fbedf643496a99ad9b79e979c813423f8d5c73ef17ebc2a810e666a88f3102999f32607c3383bf614b7dc15de6ec46d5140b87462974e0184183ac60435fd48ebc91b5b592a9c226722b64cd0557f0a2fb7b37a940ce5f90dd8ce5fe47a21d13c67d74a030656ed1b75f1f7f6ea735769718dde03b48e05a6c758754e51c4aa24957c8277a66a3e4b698f44b103b66c9780ae117f481b3fb49b2f64f69a74816f685716f273fc66bbc84971c3b420f19cf8178fa1f19b6b2e7f35fe01d143020ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cbac43020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ba43020b20dfff4cfbff8f357f33def54a00f973cf35b9ca22dc341646fc21df7713195a1113f19717b6639c984c61e11e36d5c9992af483fcaa5b47449ef08c2cf84c9d71ba529c21c261bdab57ba2564544ac585bab925bbc6e6bb33bff8b6a69bdcf868054317312600000000"
+  },
+  {
+   "comment": "Example 3, index 0, leaf 1",
+   "descriptor": "mr({sortedmulti_a(2,secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2),secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb),secp521r1(0b20dfff4cfbff8f357f33def54a00f973cf35b9ca22dc341646fc21df7713195a1113f19717b6639c984c61e11e36d5c9992af483fcaa5b47449ef08c2cf84c9d71)),sortedmulti_a(2,shrincs(04040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77),shrincs(050505050505050505050505050505051674513d6c5f65b998ee02851851b1c8f03bd8fb18d2f6006792109494b25e4f),shrincs(06060606060606060606060606060606082284929d4d34a1e3c07786d29cd69710708b58706e4200036b23b986e24cce))})",
+   "index": 0,
+   "leaf": 1,
+   "utxoSpent": {
+    "scriptPubKey": "5220e00feee54dfcff9ec4d4b797f416751aad2c344e970f3c4389bb75223ef7fc78",
+    "amountSats": 100000
+   },
+   "tx": "020000000001019711e6e72fb3ae8be990093890f06e9e55c6ffeb79cbd88b27f0b981f5159bb00100000000ffffffff01905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c10500fd2502fe17dd09637b61f64dc0951723da2dc6f801002fb7e2f0b5e2c4d5004e0829e738ef708afdc1c4e541b680186fa565f93b671427f11068c925acdcb1ab1d8730056a06896894261d04212aa1d30fd1b056306ed4e5382ea05abfbc24044d50b131c70dbaa2c169bd75699568d134fc8d986212bd2e716804e5a5e4b29bd23dfb83a43faf885fadd0f3a08ded9380594ec0ca6636eca9fcff420f922e660026fe22367d4f88e51616f5e970d3537931ac1533143e6e25b26b19e90105401eb2bd69de0dd254559c0b3af316352d5ee898d52c4b3cacbbbc7b435fee44adebfb7c3b088294438c1649419c4960fb235798e20738ce8332862704df48bbb1f624cecf5ff503510b4208a5f3f1133f6039ee970ef7cb99f5cd9691130d34a27d51cb43f657361b6b331b22c2e3e79619d2853f4c25648b7f5cb103765e9f2edaba3ef39f7bb4e8af401249a25b36cd19637ddb9555406cf926b499cf58d52e1ff9f5bf8edb41a793f062b6c8e2e8e0ddc9b355cb10a0d3ee7297e0525e054b7f1d57a3bda1e610a3764bab482305181a4727cd935f5460aacba7b02661c70279a30130889b1a7c5e54dba07ec22237624e5c7061e2e45adf72eeb214822136290e802e5664366125680c6cd832320c37cbf67669cc39d385fa0bb9e2cc6ac55129231fcae1a8e1ce490ce111643540aa740e0633e10ee365d405fb6cc934eafbd33c67480cf61749c73e5ebc5bd5b6cb08b62c5cb30526534c54c7838200e57e94499ee259b001fd2502fe954e0545be31f807afa5317b9453279401005227b4d114c4d0a5939e68171630f1384bc2649d99957029658b46803c239d67827c932391fb0dfc641d9b66c811b68a454dbb1948d1bc7183de5d6ba31adaf5cee775c336e6b5f18ade3b61a5d724f0b4dbd61acf9b1c890b391a218b09105fef357cc31a95dba96092e4684e3fff9b91c3b4ac12e3cb8dcb6c8086d8bd319587fe61991795ecc6963f6acbd2a91dc91ce9b01080d5ee10d56d9f9163c6caa3419934d06706b8c384d2125732974e9d92a1c1f28c12239bd10d193848f17f942afdde664cca9fc4fc01873a2adee27363274bf896e7e894e55122c632f1c66770228f10368c8fa0ffb8ae2db7838a787567a13fc102b19a78ae0cf4990e8a60433ca9ce5047427c4d658798b5396dbe2a3d4d86c5e2860c128a850d272427a8ee6b63cf9551b3fcb5776acc143c150c05e8d746b5984ed8c7d5627ea0fbd7c1f1c665fcfb51e442fe3cd11b349a91a2af9e88276ca75e48df9e425fc8b9db3311ec53c2a920c0c8fd4a90a0ca739077bd741c704fdcac336e74fd5b584fa6ddaac676485ca7ad5dc2f40f9344737d856f6d70365df2861cecae1bf63fc0efe69e263506b7a6ffe41bffc8cbeb26485b371cc6f96f3b777528abdf1c77ecf18d523f87b0bd49fa28c1c53e84084371d6e4345515efea36213f63df0ba540b4634d2d088ccae706cf710876b1c3da48138e365e9b5e9d4ecf16b32691ae82d13372e3428f05c41bb49c74ce552901f108f2019b314004040404040404040404040404040404508a8c03ffd1f8544782296032539aedae636a2bc653d8e60c4df4a8f324be77ac3140050505050505050505050505050505051674513d6c5f65b998ee02851851b1c8f03bd8fb18d2f6006792109494b25e4fba314006060606060606060606060606060606082284929d4d34a1e3c07786d29cd69710708b58706e4200036b23b986e24cceba529c21c22c293a1d120e70bd730fa67edf5b215b8691318fbaade3804ff2b84672e408f400000000"
+  },
+  {
+   "comment": "Example 4, index 0, leaf 0",
+   "descriptor": "mr({pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)),and_v(v:pk(secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb)),older(52560))})",
+   "index": 0,
+   "leaf": 0,
+   "utxoSpent": {
+    "scriptPubKey": "5220bd58cac635f53fb86d0eca3eea13cd8eb8d71b9b14b9e89052be2ba7d6e229b7",
+    "amountSats": 100000
+   },
+   "tx": "02000000000101b3ab8d637f165f95b5a667dd493dab714a84bb60645502d0a48100e935ff3d560100000000ffffffff01905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c103841f72f75173baa4dab467ba3991fad99a85ec144362f729608e0d684726ea80e65cae0df3c3045e34d66d0dcd973f2cfb129d75668bdbc72d8cad438df0a0fe5769a75db95a4138588349978d851be7e0e8135040d7576460f2622bf965555fb82981ff28bb22aaeb047ef9763659f13841f2972b26e970e12ae8091a6406d3eed7de3f014543020b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2ac21c2220d5cfe08caecef5b4462b5b831c2d7e83c23483d0af328b889567388c3afd500000000"
+  },
+  {
+   "comment": "Example 4, index 0, leaf 1",
+   "descriptor": "mr({pk(secp521r1(0b1309320fa79871907feccf8da286b6f3f6032f3e35e09d20cf0a6d26c4a9b511b996df76ce3ee6feb0f99e8607ae1d4216a1ce30ded77b7e0822c0e11d687e92e2)),and_v(v:pk(secp521r1(0ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cb)),older(52560))})",
+   "index": 0,
+   "leaf": 1,
+   "utxoSpent": {
+    "scriptPubKey": "5220bd58cac635f53fb86d0eca3eea13cd8eb8d71b9b14b9e89052be2ba7d6e229b7",
+    "amountSats": 100000
+   },
+   "tx": "020000000001012c19c5534b939a853020ea404c8acd282d79f1dbafb5d04de86c7ee1e9c22738010000000050cd000001905f0100000000002251202913b252fe537830f843bfdc5fa7d20ba48639a87c86ff837b92d083c55ad7c103841c5eb6aa9b547fe8111706eeb39c3953109cf9168f53e865ab479d68865673535d2aa972e07cf23f72e3fb22f1a631bfe516074a2a76670c0a4631334f926f9fa7a062bcd00934900b5f67fccd02b813f800c84adb7c4c45118af6de41f26ff85c71911554a7762480d2153d6c37fc52c8c5834028480f04842fcbb436c0cd31dc1249014a43020ab1b761a308f6b7634dbb7e9ca55faf54b8dde7b7c9e9a08a4943ce9402388495a2a902a813b11df6517f61112c8d28d85a59a6c3c51fa405d6a09ecaec257b21cbad0350cd00b221c23f8a9c0cd40e4ecb8b99f6a0e6899129b7483b1c9d1f349337e821ab74f714a400000000"
+  }
+ ]
+}
