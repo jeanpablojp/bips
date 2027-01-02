@@ -41,7 +41,7 @@ ABOUT = [
     "does not sign. signatures has the value of PSBT_IN_TAP_KEY_SIG of each input, and transaction is the transaction extracted "
     "from finalized.",
     "In round_one and round_two each entry is one signer working on its own copy of the PSBT named in from. A signer that adds "
-    "nothing returns that PSBT as it is, and so does a signer of round_two that is given its PSBT a second time. The finalizer "
+    "nothing returns that PSBT as it is, and so does a signer of round_two that is given its PSBT a second time. The input finalizer "
     "holds no key material.",
     "Where the copies of round_two differ in PSBT_GLOBAL_TX_MODIFIABLE, partial_sigs has the value that the Combiner section "
     "requires: a modifiable flag is set only if every copy has it set, and the Has SIGHASH_SINGLE flag is set if any copy has "
@@ -54,9 +54,10 @@ ABOUT = [
     "signer: the signer of identifier, with the chain code in chain_code or none, and with the secret nonces listed, which it "
     "has not used, is given the PSBT. expected is unchanged when it adds no public nonce and no partial signature, and fails "
     "when it fails. Either way the PSBT stays as it is and no secret nonce is used.",
-    "combiner: PSBTs to combine. Either result has the combined PSBT, or fails is true. Where result has "
+    "combiner: PSBTs to combine. Either result has the combined PSBT, or fails is true for PSBTs that the Combiner section "
+    "recommends refusing. Where result has "
     "PSBT_GLOBAL_TX_MODIFIABLE at 0x00, a combined PSBT without the field has the same flags.",
-    "finalizer: PSBTs for which a finalizer adds no signature.",
+    "finalizer: PSBTs for which an input finalizer adds no signature.",
 ]
 
 
@@ -316,7 +317,6 @@ def other_signers():
 def signer_cases():
     g, (a, b, c), psbt, tk = started()
     key = ref.signers_key(g.thresh_pk)
-    another = hashlib.sha256(b"another chain code").digest()
     cases = []
 
     def case(comment, p, signer, expected, chain_code=None):
@@ -419,19 +419,6 @@ def signer_cases():
     del p.inputs[0][k]
     p.inputs[0][field + ref.derive(g.thresh_pk, t.CHAIN_CODE, [0, 8])[0][1:]] = v
     case("The derivation field has the right path under the keydata of another key.", p, g.signer(0), "unchanged", t.CHAIN_CODE)
-    # PSBT_GLOBAL_XPUB
-    p = t.build(0, g, path=(0, 1))
-    ref.updater_add_xpub(p, g.thresh_pk, another)
-    case("A PSBT_GLOBAL_XPUB field has the threshold public key with another chain code.", t.copy_of(p), g.signer(0), "fails", t.CHAIN_CODE)
-    p = t.build(0, g, path=(0, 1))
-    xpub = ref.serialize_xpub(g.thresh_pk, another)
-    p.g[bytes([ref.PSBT_GLOBAL_XPUB]) + xpub[:4] + b"\x01" + xpub[5:]] = ref.fingerprint(g.thresh_pk) + bytes(4)
-    case("A PSBT_GLOBAL_XPUB field has the threshold public key at depth 1, with another chain code.", t.copy_of(p), g.signer(0), "fails",
-         t.CHAIN_CODE)
-    p = t.build(0, g)
-    ref.updater_add_xpub(p, g.thresh_pk, t.CHAIN_CODE)
-    case("The signer holds no chain code, and a PSBT_GLOBAL_XPUB field has the threshold public key.", t.copy_of(p), g.signer(0, derives=False),
-         "fails")
     return cases
 
 
@@ -514,7 +501,7 @@ def finalizer_cases():
     case("The only PSBT_IN_FROST_SIGNERS field has a tapleaf hash.", leaf_only)
     no_xpub = t.copy_of(both)
     no_xpub.g = {k: v for k, v in no_xpub.g.items() if k[0] != ref.PSBT_GLOBAL_XPUB}
-    case("The key is derived, there is no PSBT_GLOBAL_XPUB field, and the finalizer holds no chain code.", no_xpub)
+    case("The key is derived, there is no PSBT_GLOBAL_XPUB field, and the input finalizer holds no chain code.", no_xpub)
     return cases
 
 

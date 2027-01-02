@@ -3,9 +3,8 @@
 
 It reads and writes the three per-input fields, PSBT_IN_FROST_SIGNERS,
 PSBT_IN_FROST_PUB_NONCE and PSBT_IN_FROST_PARTIAL_SIG, and plays the four roles
-of the Specification, updater, signer, combiner and finalizer, for PSBT
-versions 0 and 2 and Taproot key path spends. It reads the output that an
-input spends from PSBT_IN_WITNESS_UTXO only.
+of the Specification, updater, signer, combiner and input finalizer, for PSBT
+versions 0 and 2 and Taproot key path spends.
 
 The FROST algorithms are BIP 445's reference code. It is imported from
 ../bip-0445/python, or from the directory named by the BIP445_PYTHON
@@ -713,8 +712,6 @@ class Signer:
         self.secnonces: Dict[bytes, bytearray] = {}  # unused secret nonces, by their public nonce
 
     def tweaks(self, psbt: PSBT, index: int) -> Optional[Tuple[List[bytes], List[bool]]]:
-        if any(other != self.chain_code for other in xpub_chain_codes(psbt, self.thresh_pk)):
-            raise ValueError("PSBT_GLOBAL_XPUB has the threshold public key with a chain code that is not the signer's own")
         return session_tweaks(psbt.inputs[index], self.thresh_pk, self.chain_code)
 
     def add_nonce(self, psbt: PSBT, index: int, rand: Optional[bytes] = None) -> bool:

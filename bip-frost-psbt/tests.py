@@ -437,24 +437,26 @@ def test_signer_refuses():
     raises(lambda: wrong.sign(copy_of(session), 0), "the public shares do not match the threshold public key")
     wrong.pubshares = g.pubshares
     assert not wrong.sign(copy_of(session), 0) and not wrong.secnonces
-    # Another group's signer, and a chain code in the PSBT that is not the signer's.
+    # Another group's signer adds nothing.
     assert not Group("3of5").signer(0).add_nonce(copy_of(psbt), 0)
+    # A signer derives with its own chain code and does not look at PSBT_GLOBAL_XPUB. A field with another chain
+    # code, at depth 0 or at another depth, changes nothing for it.
     another = hashlib.sha256(b"another chain code").digest()
     derived = build(0, g, path=(0, 1))
     ref.updater_add_xpub(derived, g.thresh_pk, another)
-    raises(lambda: g.signer(0).add_nonce(derived, 0), "not the signer's own")
-    raises(lambda: g.signer(0, derives=False).add_nonce(build(0, g, path=(0, 1)), 0), "not the signer's own")
-    # A signer that holds no chain code fails on that field even for an input that needs no derivation.
-    plain = build(0, g)
-    assert g.signer(0, derives=False).add_nonce(copy_of(plain), 0, rand("plain"))
-    ref.updater_add_xpub(plain, g.thresh_pk, CHAIN_CODE)
-    raises(lambda: g.signer(0, derives=False).add_nonce(copy_of(plain), 0), "not the signer's own")
-    assert g.signer(0).add_nonce(copy_of(plain), 0, rand("plain"))
-    # The same for an extended public key that has the threshold public key at another depth.
+    assert g.signer(0).add_nonce(copy_of(derived), 0, rand("derived"))
     deep = build(0, g, path=(0, 1))
     xpub = ref.serialize_xpub(g.thresh_pk, another)
     deep.g[b"\x01" + xpub[:4] + b"\x01" + xpub[5:]] = ref.fingerprint(g.thresh_pk) + bytes(4)
-    raises(lambda: g.signer(0).add_nonce(copy_of(deep), 0), "not the signer's own")
+    assert g.signer(0).add_nonce(copy_of(deep), 0, rand("deep"))
+    # A signer that holds no chain code adds nothing for a derived key, and signs for the threshold public key
+    # itself whether or not the PSBT has that field.
+    assert not g.signer(0, derives=False).add_nonce(build(0, g, path=(0, 1)), 0)
+    plain = build(0, g)
+    assert g.signer(0, derives=False).add_nonce(copy_of(plain), 0, rand("plain"))
+    ref.updater_add_xpub(plain, g.thresh_pk, CHAIN_CODE)
+    assert g.signer(0, derives=False).add_nonce(copy_of(plain), 0, rand("plain"))
+    assert g.signer(0).add_nonce(copy_of(plain), 0, rand("plain"))
 
 
 def test_finalizer():
@@ -1054,7 +1056,7 @@ def test_vectors_roles():
     """The cases of the vectors for one role: another selection, a signer that adds nothing or fails, a combiner, a finalizer."""
     with open(VECTORS) as f:
         vectors = json.load(f)
-    assert [len(vectors[k]) for k in ("other_signers", "signer", "combiner", "finalizer")] == [1, 26, 10, 8]
+    assert [len(vectors[k]) for k in ("other_signers", "signer", "combiner", "finalizer")] == [1, 23, 10, 8]
     for case in vectors["other_signers"]:
         g = Group(case["group"])
         new = ref.updater_select_other_signers(from_b64(case["earlier"]), 0, g.thresh_pk, case["identifiers"], g.t)
@@ -1099,9 +1101,6 @@ def test_vectors_roles():
         try:
             signer.process(psbt)
             failed = False
-        except ValueError as e:
-            assert "PSBT_GLOBAL_XPUB" in str(e), case["comment"]
-            failed = True
         except InvalidContributionError:
             failed = True  # NonceAgg of BIP 445 refused a public nonce
         assert failed == (case["expected"] == "fails") and case["expected"] in ("fails", "unchanged"), case["comment"]
