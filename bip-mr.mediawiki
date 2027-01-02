@@ -108,7 +108,7 @@ The sixth and seventh are the trees of the <tt>p2mr_three_leaf_complex</tt> and 
 *** <tt>522084d922dfd8da4e34aea5979fffce9669fa186fa9c7139582da8ad96595ca75ca</tt>
 *** <tt>52200d6aca0e63e421456fc1537fdd795897ada37163304f38b7294dc911b3671088</tt>
 *** <tt>522033dc7625c19daa8de69aacd44ab44684ccbd410d7c23be001daa11b6c6b91f64</tt>
-* <tt>mr(T<sub>128</sub>)</tt>, where <tt>T<sub>0</sub></tt> is <tt>pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)</tt> and <tt>T<sub>n</sub></tt> is <tt>{pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd),T<sub>n-1</sub>}</tt>, so its deepest leaf is at 128 levels:
+* <tt>mr(T_128)</tt>, where <tt>T_0</tt> is <tt>pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)</tt> and <tt>T_n</tt> is <tt>{pk(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd),T_(n-1)}</tt>, so its deepest leaf is at 128 levels:
 ** <tt>5220c3911c7c327cfb5a01bcb330aa38b8504afa78e9eabe74d772f330915a1889b6</tt>
 
 Invalid Descriptors
@@ -124,7 +124,7 @@ Invalid Descriptors
 * Uncompressed public key in a leaf: <tt>mr({pk(04a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd5b8dec5235a0fa8722476c7709c02559e3aa73aa03918ba2d492eea75abea235),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 * X-only key with no point on the curve in a leaf: <tt>mr({pk(0000000000000000000000000000000000000000000000000000000000000005),pk(669b8afcec803a0d323e9a17f3ea8e68e8abe5a278020a929adbec52421adbd0)})</tt>
 * Multipath specifiers of mismatched lengths: <tt>mr({pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/<0;1>/*),pk(xpub6ERApfZwUNrhLCkDtcHTcxd75RbzS1ed54G1LkBUHQVHQKqhMkhgbmJbZRkrgZw4koxb5JaHWkY4ALHY2grBGRjaDMzQLcgJvLJuZZvRcEL/<3;4;5>/*)})</tt>
-* A leaf 129 levels deep: <tt>mr(T<sub>129</sub>)</tt>
+* A leaf 129 levels deep: <tt>mr(T_129)</tt>
 
 ==Backwards Compatibility==
 
