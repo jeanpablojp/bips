@@ -34,6 +34,7 @@ The <tt>mr(TREE)</tt> expression can only be used as a top level expression.
 It takes a single tree expression, as defined in [[bip-0386.mediawiki|BIP 386]], and produces a P2MR output script.
 
 The script expressions allowed in the tree are the ones allowed in a <tt>tr()</tt> tree, and each one becomes a leaf with leaf version 0xc0.
+A leaf can be at most 128 levels deep, which is the longest Merkle path BIP 360 allows.
 The Merkle root of the tree is computed as in [[bip-0341.mediawiki|BIP 341]].
 As specified in BIP 360, it is the witness program itself, with no internal key and no tweak.
 
